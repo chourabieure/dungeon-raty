@@ -1,6 +1,6 @@
 extends RefCounted
 ## Pièces 3D sur fond transparent, source des vignettes du carnet (tools/illustrations.py). Args : dossier [noms séparés par des virgules]
-## Une ligne : kit, pièce ou créature, lacet, tangage, roulis, teinte.
+## Une ligne : kit, lacet, tangage, roulis, [pièce si elle ne porte pas le nom de l'image, teinte].
 const TAILLE := 640
 const OBJETS := {
 	"marmite": ["forge", -25, 18, 0], "dague": ["forge", 0, 0, -45], "epee": ["forge", 0, 0, -45], "hache": ["forge", 0, 0, -38],
@@ -9,6 +9,13 @@ const OBJETS := {
 	"potion": ["gobelin", 25, 10, 0], "ration": ["gobelin", 30, 28, 0], "marteau": ["gobelin", 0, 0, -40],
 	"pepite": ["grotte", 30, 20, 0], "pepites": ["grotte", 30, 25, 0], "champi_a": ["grotte", 20, 12, 0], "champi_b": ["grotte", 20, 12, 0], "os": ["grotte", 30, 40, 0],
 	"corde": ["grotte", 30, 20, 0], "couchage": ["grotte", 35, 25, 0], "chaudron": ["grotte", 30, 20, 0], "foyer": ["grotte", 30, 25, 0], "crane": ["grotte", 160, 8, 0], "cristal": ["grotte", 20, 12, 0],
+}
+## Ressources et plans de l'atelier : mêmes angles partout, seule la pièce change.
+const TAS := ["pierre", "argile", "charbon", "quartz", "resine", "sel", "soufre", "obsidienne", "cristal", "truffe", "brique", "bois", "planche", "fibre", "toile", "dalle", "verre", "miel", "grand_os"]
+const GEMMES := {"rubis": Color(0.92, 0.20, 0.26), "saphir": Color(0.26, 0.46, 0.95), "emeraude": Color(0.25, 0.78, 0.42), "diamant": Color(0.52, 0.42, 0.68)}
+const PLANS := {
+	"forge": ["atelier", "foyer_fortune"], "etabli": ["forge", "etabli"], "coffre": ["forge", "coffre"], "perso": ["gisements", "malle"], "feu": ["grotte", "foyer"], "comptoir": ["atelier", "comptoir_fortune"], "tonneau": ["forge", "tonneau"],
+	"scierie": [], "taille": [], "four_briques": [], "metier": [], "cuisine": [], "verrerie": [], "sertissage": [], "etal": [], "vitrine": [], "provisions": [], "grande_enseigne": [], "lampadaire": [], "tente": [], "banc": [], "table": [], "tapis": [], "pot_champi": [], "statue": [], "route_1": [], "route_2": [], "route_3": [],
 }
 const BETES := {"rat": [205, 14], "chauve_souris": [195, 4], "slime": [200, 12], "squelette": [205, 6], "zombie": [205, 6]}
 
@@ -38,7 +45,14 @@ func run(tree: SceneTree, a: Array) -> void:
 	vp.add_child(cam)
 	cam.current = true
 	var want: PackedStringArray = a[1].split(",") if a.size() > 1 else PackedStringArray()
-	for n: String in OBJETS.keys() + BETES.keys():
+	var list := OBJETS.duplicate()
+	for t: String in TAS:
+		list[t] = ["gisements", 30, 28, 0]
+	for g: String in GEMMES:
+		list[g] = ["gisements", 25, 14, -12, "gemme", GEMMES[g]]
+	for k: String in PLANS:
+		list["plan_" + k] = [PLANS[k][0] if PLANS[k] else "atelier", 32, 34 if k in ["tapis", "route_1", "route_2", "route_3"] else 20, 0, PLANS[k][1] if PLANS[k] else k]
+	for n: String in list.keys() + BETES.keys():
 		if not want.is_empty() and n not in want:
 			continue
 		var pivot := Node3D.new()
@@ -56,8 +70,11 @@ func run(tree: SceneTree, a: Array) -> void:
 				m.rig._rot("aile_g", 0, 0, -0.35)
 			pivot.rotation_degrees = Vector3(BETES[n][1], BETES[n][0], 0)
 		else:
-			var d: Array = OBJETS[n]
-			var o: Variant = load("res://src/core/assets.gd").node(d[0], n, pivot)
+			var d: Array = list[n]
+			var assets: Variant = load("res://src/core/assets.gd")
+			var o: Variant = assets.node(d[0], d[4] if d.size() > 4 else n, pivot)
+			if d.size() > 5:
+				assets.tint(o, d[5])
 			o.rotation_degrees.y = d[1]
 			pivot.rotation_degrees = Vector3(d[2], 0, d[3])
 		var box := AABB()

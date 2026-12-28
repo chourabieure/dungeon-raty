@@ -296,6 +296,40 @@ def ragout(d):
     vapeur(d, 24, 42, 62)
 
 
+def croute_sel(d):
+    d.forme(ellipse(50, 78, 46, 13, 18), "#c98f5a", "#8a5634", r=6)
+    d.forme([(12, 74), (16, 52), (32, 36), (54, 32), (76, 42), (88, 60), (88, 76), (50, 84)], "#f3ead6", "#c4b295", "#ffffff", r=14)
+    d.forme([(44, 34, 1), (52, 46, 1), (48, 56, 1), (62, 60, 1), (74, 52, 1), (72, 41, 1), (58, 33)], "#b5563c", "#6e2c24", "#e59a78", r=2)
+    for x, y in ((22, 60), (32, 48), (34, 68), (66, 72), (80, 66), (50, 72)):
+        d.forme([(x - 3, y - 2, 1), (x + 2, y - 4, 1), (x + 4, y + 1, 1), (x - 1, y + 3, 1)], "#ffffff", r=1, trait=0.8)
+    d.forme([(74, 82), (86, 74, 1), (84, 85)], VERT, r=5); d.forme([(68, 84), (76, 72, 1), (78, 86)], VERT, r=5)
+    vapeur(d, 46, 62)
+
+
+def truffade(d):
+    d.forme(ellipse(50, 74, 46, 16, 18), "#7a86a0", "#4b5470", r=6)
+    d.forme([(14, 70), (20, 52), (38, 42), (62, 42), (80, 52), (86, 70), (50, 80)], "#eebc58", "#b57a34", "#ffe7a0", r=16)
+    for x, y, r in ((32, 56, 8), (52, 50, 9), (70, 60, 8), (48, 67, 7)):
+        d.forme(ellipse(x, y, r, r * 0.62, 12), "#4a3630", "#2c1e1e", "#8c6c5c", r=r)
+        d.trait([(x - r * 0.5, y), (x + r * 0.4, y - 1)], 0.8, "#cdb39a")
+    d.forme([(20, 72), (28, 60), (38, 66), (30, 76)], "#c8604a", "#7f3029", r=5)
+    d.trait([(60, 74), (66, 72)], 1.6, VERT); d.trait([(40, 47), (45, 45)], 1.6, VERT)
+    vapeur(d, 30, 50, 72)
+
+
+def hydromel(d):
+    d.forme([(70, 42), (88, 44), (90, 66), (70, 72)], "#8f5836", "#54301f", r=10)
+    d.forme([(74, 50), (81, 51), (82, 62), (74, 64)], "#e9d3a6", r=5)
+    d.forme([(24, 34), (72, 34), (70, 86), (48, 90), (27, 86)], "#b8743f", "#6f3f24", "#e6aa6c", r=5)
+    for y in (46, 76):
+        d.trait([(25, y), (48, y + 4), (71, y)], 4.0, "#8790a8")
+    for x in (38, 56):
+        d.trait([(x, 38), (x, 86)], 0.8, "#54301f")
+    d.forme([(20, 34), (22, 22), (34, 18), (44, 12), (56, 18), (70, 18), (78, 28), (74, 38), (66, 44), (58, 38), (40, 40), (30, 38)], "#fff3cf", "#e0b868", "#ffffff", r=8)
+    for x, y in ((36, 27), (52, 24), (64, 30)):
+        d.forme(ellipse(x, y, 2.6, 2.2, 10), "#ffffff", r=2, trait=0.7)
+
+
 def infame(d):
     bol(d, "#6e5a4c", "#7d8f3f")
     d.forme([(74, 50), (82, 54), (80, 68), (77, 76), (74, 66)], "#7d8f3f", r=5)
@@ -447,5 +481,5 @@ def raty(d, humeur="malin"):
 
 
 OBJETS = {f.__name__.rstrip("_"): f for f in (ration, potion, fagot, corde, bombe, viande_rat, aile_chauve, gelee, champignon, os_, chair_zombie,
-          brochette, poelee, aspic, bouillon, ragout, infame, pioche, arme, armure, sac, lanterne, bottes, piece, coeur, eclair, degats, etoile, lit, cadenas, raty)}
+          brochette, poelee, aspic, bouillon, ragout, croute_sel, truffade, hydromel, infame, pioche, arme, armure, sac, lanterne, bottes, piece, coeur, eclair, degats, etoile, lit, cadenas, raty)}
 FORGE = {f.__name__: f for f in (marmite, dague, epee, hache, bouclier, casque)}

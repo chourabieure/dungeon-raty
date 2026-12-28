@@ -11,6 +11,10 @@ from objets import OBJETS, FORGE, METAUX, minerai
 
 S = os.path.join(decor.R, "assets", "ui")
 BETES = ["rat", "chauve_souris", "slime", "squelette", "zombie"]
+# Rendues par le jeu comme les créatures : ressources de chantier, gemmes, plans de l'atelier.
+RENDUS = ["pierre", "argile", "charbon", "quartz", "resine", "sel", "soufre", "obsidienne", "cristal", "truffe", "brique", "bois", "planche", "fibre", "toile", "dalle", "verre", "miel", "grand_os",
+          "rubis", "saphir", "emeraude", "diamant"] + ["plan_" + p for p in (
+              "forge etabli coffre perso feu comptoir tonneau scierie taille four_briques metier cuisine verrerie sertissage etal vitrine provisions grande_enseigne lampadaire tente banc table tapis pot_champi statue route_1 route_2 route_3").split()]
 SCENES = {"livre_cuir": decor.cuir, "livre_pages": decor.pages, "onglet": decor.onglet, "ruban": decor.ruban, "case": decor.case_,
           "case_choix": lambda: decor.case_(True), "pinceau": decor.pinceau, "titre": decor.titre,
           "jauge": decor.jauge, "etiquette": decor.etiquette, "cible": decor.cible}
@@ -57,7 +61,7 @@ def tache(nom):
             ecrit(m, d.sortie())
             ecrit(m + "_ombre", d.ombre())
     else:
-        if nom in BETES:
+        if nom in BETES + RENDUS:
             d = decor.creature(nom)
         else:
             d = Dessin(g)
@@ -69,7 +73,7 @@ def tache(nom):
 
 if __name__ == "__main__":
     os.makedirs(S, exist_ok=True)
-    tout = list(SCENES) + ["strate_%d" % i for i in range(5)] + list(FORGE) + ["minerai"] + BETES + list(OBJETS)
+    tout = list(SCENES) + ["strate_%d" % i for i in range(5)] + list(FORGE) + ["minerai"] + BETES + RENDUS + list(OBJETS)
     with Pool(4) as p:
         for n in p.imap_unordered(tache, sys.argv[1:] or tout):
             print(n, flush=True)
