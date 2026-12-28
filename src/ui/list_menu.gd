@@ -27,11 +27,11 @@ var _panel: PanelContainer
 
 func _ready() -> void:
 	theme = UiTheme.theme()
-	set_anchors_preset(PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	process_mode = PROCESS_MODE_ALWAYS
 	var c := CenterContainer.new()
-	c.set_anchors_preset(PRESET_FULL_RECT)
+	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	c.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(c)
 	_panel = PanelContainer.new()
@@ -113,7 +113,7 @@ func _make_row(r: Dictionary, i: int) -> Button:
 	b.custom_minimum_size.y = 46
 	b.focus_mode = FOCUS_ALL
 	var h := HBoxContainer.new()
-	h.set_anchors_preset(PRESET_FULL_RECT)
+	h.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	h.offset_left = 14
 	h.offset_right = -14
 	h.mouse_filter = MOUSE_FILTER_IGNORE

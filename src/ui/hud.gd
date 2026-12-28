@@ -25,7 +25,7 @@ var _vignette: GradientTexture2D
 
 func _ready() -> void:
 	theme = UiTheme.theme()
-	set_anchors_preset(PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_money = Game.money
 	_vignette = GradientTexture2D.new()
