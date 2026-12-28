@@ -29,3 +29,13 @@ Qualité au lancement : `godot --path . -- --quality=N` (0 Patate, 1 Moyen, 2 Ha
 godot --headless --path . -s tests/check.gd
 godot --headless --fixed-fps 60 --path . -s tests/run.gd -- loop
 ```
+
+## Performances
+
+**F3** en jeu affiche images par seconde, temps GPU, draw calls et chunks. Pour un relevé complet et comparable (environ une minute, ne pas toucher à la fenêtre) :
+
+```
+godot --path . -s tests/perf.gd
+```
+
+Le rapport est copié dans le presse-papiers. Il rejoue toujours le même trajet, compare les 4 qualités, puis coupe chaque effet un par un pour montrer ce qu'il coûte.
