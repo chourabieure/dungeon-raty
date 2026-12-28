@@ -68,7 +68,10 @@ func _start() -> void:
 	hud.show_all = true
 	hud._money = Game.money
 	await _go("forge", func() -> Node3D: return ForgeScene.new())
-	hud.headline("La forge de Raty", "Jour %d" % Game.day)
+	hud.headline(Game.world_name, "Jour %d" % Game.day)
+	# Parti en pleine descente : le minerai qui restait dans le sac rejoint la réserve.
+	if not Game.bank_bag().is_empty():
+		Events.toast.emit("Ton sac de la dernière fois est vidé dans la réserve", Color(1, 0.85, 0.5))
 
 
 func _on_request(where: String, a: Dictionary) -> void:

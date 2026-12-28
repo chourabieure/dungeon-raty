@@ -29,8 +29,10 @@ var flags := FLOOR
 var pitch := 0.0
 var velocity := Vector3.ZERO
 
-## [heure d'arrivée, position, yaw, pitch, vitesse, drapeaux, pv]
+## [heure chez l'autre joueur, position, yaw, pitch, vitesse, drapeaux, pv]
 var _snaps: Array = []
+## Écart entre son horloge et la nôtre, trajet le plus rapide compris : les retards du réseau ne se voient pas dans le mouvement.
+var _offset := INF
 var _yaw := 0.0
 var _phase := 0.0
 var _step := 0.0
@@ -111,7 +113,8 @@ func center() -> Vector3:
 
 
 func receive(a: Array) -> void:
-	_snaps.append([Time.get_ticks_msec() * 0.001, a[0], a[1], a[2], a[3], a[4], a[5]])
+	_offset = minf(_offset + 0.0004, Time.get_ticks_msec() * 0.001 - a[6])
+	_snaps.append([a[6], a[0], a[1], a[2], a[3], a[4], a[5]])
 	while _snaps.size() > 12:
 		_snaps.pop_front()
 	if not visible:
@@ -142,7 +145,7 @@ func _process(delta: float) -> void:
 
 ## Entre les deux instantanés qui encadrent « il y a 100 ms » ; au-delà du dernier, on prolonge un court instant.
 func _interpolate() -> void:
-	var t := Time.get_ticks_msec() * 0.001 - DELAY
+	var t := Time.get_ticks_msec() * 0.001 - _offset - DELAY
 	while _snaps.size() > 2 and _snaps[1][0] <= t:
 		_snaps.pop_front()
 	var a: Array = _snaps[0]

@@ -32,7 +32,7 @@ func run(tree: SceneTree, a: Array) -> void:
 		for i in 4:
 			var at: Vector3 = p.global_position + fwd * 2.0 + side * (i - 1.5) * 0.85
 			var yaw: float = p._yaw + poses[i][1]
-			avs[i].receive([at, yaw, 0.0, Vector3(-sin(yaw), 0, -cos(yaw)) * poses[i][2] * 0.0001, poses[i][0], 1.0])
+			avs[i].receive([at, yaw, 0.0, Vector3(-sin(yaw), 0, -cos(yaw)) * poses[i][2] * 0.0001, poses[i][0], 1.0, Time.get_ticks_msec() * 0.001])
 			avs[i]._phase += 0.02 * poses[i][2]
 			if poses[i][3]:
 				avs[i]._swing = poses[i][3]; avs[i]._swing_t = 0.24

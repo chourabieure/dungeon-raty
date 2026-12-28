@@ -749,7 +749,7 @@ func net_state() -> Array:
 	f |= Avatar.FLOOR if is_on_floor() else 0
 	f |= Avatar.SLIDE if _slide_t > 0.0 else 0
 	f |= Avatar.HAMMER if hands.hammer else 0
-	return [global_position, _yaw, _pitch, velocity, f, hp / max_hp()]
+	return [global_position, _yaw, _pitch, velocity, f, hp / max_hp(), Time.get_ticks_msec() * 0.001]
 
 
 func freeze(v: bool) -> void:

@@ -146,6 +146,12 @@ func here() -> Array:
 	return others().filter(func(i: int) -> bool: return players[i].lieu == p and players[i].pret)
 
 
+## À qui envoyer : une connexion qui vient de tomber peut rester un instant dans la liste des joueurs.
+func _reachable() -> Array:
+	var up := multiplayer.get_peers()
+	return here().filter(func(i: int) -> bool: return i in up)
+
+
 ## Un joueur par lieu tranche ce qui doit l'être une seule fois (clients, répartition des monstres).
 func is_master() -> bool:
 	for i: int in here():
@@ -214,20 +220,20 @@ func _roster(p: Dictionary) -> void:
 # --- Messages entre joueurs du même lieu ------------------------------------------------------------------------------
 
 func tell(kind: String, args := []) -> void:
-	for i: int in here():
+	for i: int in _reachable():
 		_tell.rpc_id(i, place(), kind, args)
 
 
 func tell_to(id: int, kind: String, args := []) -> void:
 	if id == me():
 		told.emit(kind, id, args)
-	elif players.has(id):
+	elif players.has(id) and id in multiplayer.get_peers():
 		_tell.rpc_id(id, place(), kind, args)
 
 
 ## Flux continu : une position perdue est remplacée par la suivante.
 func stream(kind: String, args: Array) -> void:
-	for i: int in here():
+	for i: int in _reachable():
 		if kind == "gobelin":
 			_stream_player.rpc_id(i, place(), args)
 		else:
@@ -356,6 +362,7 @@ func _hello(version: String, id: String, name_: String) -> void:
 		if mode == HOST and who in multiplayer.get_peers():
 			multiplayer.multiplayer_peer.disconnect_peer(who)
 		return
+	_patience(who)
 	_welcome.rpc_id(who, players, Shared.data, Game.perso_of(id), Game.world_name)
 	for i: int in others():
 		if i != who:
@@ -408,7 +415,15 @@ func join(address: String) -> String:
 	return ""
 
 
+## Une connexion morte est abandonnée après 6 à 15 s, au lieu de 30 : la place et les monstres du disparu se libèrent.
+func _patience(id: int) -> void:
+	var p: ENetPacketPeer = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
+	if p:
+		p.set_timeout(32, 6000, 15000)
+
+
 func _on_connected() -> void:
+	_patience(1)
 	_hello.rpc_id(1, game_version(), uid, nick)
 
 

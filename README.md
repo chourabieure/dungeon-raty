@@ -43,7 +43,8 @@ Pour essayer seul avec deux fenêtres : `godot --path . -- --joueur=Snik` pour l
 godot --headless --path . -s tests/check.gd
 godot --headless --fixed-fps 60 --path . -s tests/run.gd -- loop
 godot --headless --fixed-fps 60 --path . -s tests/run.gd -- menus
-tests/net.sh   # deux jeux reliés entre eux : hôte, invité, puis retour de l'invité
+tests/net.sh    # deux jeux reliés entre eux : hôte, invité, puis retour de l'invité
+tests/net4.sh   # quatre joueurs sur une connexion lente, avec une coupure
 ```
 
 ## Performances
