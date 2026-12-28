@@ -43,6 +43,7 @@ var _caret := 0
 
 
 func _ready() -> void:
+	add_to_group("menu_ouvert")
 	theme = UiTheme.theme()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP

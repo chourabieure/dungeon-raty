@@ -31,6 +31,8 @@ var notes: Array[float] = []
 var result: Dictionary = {}
 
 var _blank: MeshInstance3D
+## Niveau de la forge : chauffe mieux, donc pièces un peu meilleures.
+var _bonus := 0
 var _vt := 0.0
 var _speed := 1.0
 var _hits: Array[float] = []
@@ -50,10 +52,14 @@ func start(r: String, m: String) -> void:
 	_time = 0.0
 	notes.clear()
 	_hits.clear()
+	# Tout se joue dans le repère de la forge, où qu'elle soit posée.
+	var f := scene.of_type("forge")
+	global_transform = f.global_transform.translated_local(-Furniture.FORGE_ORIGINE)
+	_bonus = f.data.lvl
 	var p := scene.player
 	p.freeze(true)
 	p.hands.hammer = true
-	_blank = Assets.node("forge", "ebauche", self, Vector3(-3.2, 0.86, -2.95), PI * 0.5)
+	_blank = Assets.node("forge", "ebauche", self, Vector3(-3.2, 0.80 if _bonus else 0.72, -2.95), PI * 0.5)
 	Assets.tint(_blank, Db.METALS[m].color)
 	_go(Step.HEAT)
 
@@ -64,8 +70,8 @@ func _go(s: Step) -> void:
 	var p := scene.player
 	if CAMS.has(s):
 		var c: Array = CAMS[s]
-		p.create_tween().tween_property(p, "global_position", c[0] - Vector3.UP * Player.EYE, 0.45).set_trans(Tween.TRANS_CUBIC)
-		var d: Vector3 = c[1] - c[0]
+		p.create_tween().tween_property(p, "global_position", global_transform * c[0] - Vector3.UP * Player.EYE, 0.45).set_trans(Tween.TRANS_CUBIC)
+		var d: Vector3 = global_basis * (c[1] - c[0])
 		var yaw := atan2(-d.x, -d.z)
 		p.create_tween().tween_property(p, "_yaw", p._yaw + wrapf(yaw - p._yaw, -PI, PI), 0.45).set_trans(Tween.TRANS_CUBIC)
 		p.create_tween().tween_property(p, "_pitch", atan2(d.y, Vector2(d.x, d.z).length()), 0.45).set_trans(Tween.TRANS_CUBIC)
@@ -135,7 +141,7 @@ func _heat(delta: float) -> void:
 	scene.fire = lerpf(scene.fire, 1.7 if pump else 0.9, 1.0 - exp(-5.0 * delta))
 	if pump and fmod(_time, 0.55) < delta:
 		Sfx.at("soufflet", _blank.global_position, -4.0)
-		Fx.burst("etincelle", Vector3(-3.2, 0.95, -2.9), Vector3(0, 0.6, 1), Color(1, 0.6, 0.2))
+		Fx.burst("etincelle", global_transform * Vector3(-3.2, 0.95, -2.9), global_basis * Vector3(0, 0.6, 1), Color(1, 0.6, 0.2))
 	var near := absf(temp - target)
 	if near < 0.09:
 		hold += delta / 2.4
@@ -166,7 +172,7 @@ func _hit() -> void:
 	_struck = true
 	scene.player.hands.play("marteau", 0.34)
 	get_tree().create_timer(0.10).timeout.connect(func() -> void:
-		var p := Vector3(-2.25, 0.75, -0.9 + randf_range(-0.1, 0.1))
+		var p := global_transform * Vector3(-2.25, 0.75, -0.9 + randf_range(-0.1, 0.1))
 		Fx.burst("etincelle", p, Vector3.UP, Color(1, 0.75, 0.3))
 		if q > 0.88:
 			Fx.burst("eclat", p, Vector3.UP, Color(1, 0.8, 0.4))
@@ -207,10 +213,10 @@ func _quench() -> void:
 	notes.append(q)
 	_say(q)
 	Sfx.at("trempe", _blank.global_position, 0.0)
-	Fx.burst("vapeur", Vector3(-3.9, 0.6, -0.9), Vector3.UP, Color(0.85, 0.88, 0.92))
+	Fx.burst("vapeur", global_transform * Vector3(-3.9, 0.6, -0.9), Vector3.UP, Color(0.85, 0.88, 0.92))
 	Events.shake.emit(0.15)
 	_blank.queue_free()
-	var score: float = notes[0] * 0.25 + notes[1] * 0.5 + notes[2] * 0.25
+	var score: float = notes[0] * 0.25 + notes[1] * 0.5 + notes[2] * 0.25 + 0.035 * _bonus
 	var ql := 0 if score < 0.35 else (1 if score < 0.6 else (2 if score < 0.78 else (3 if score < 0.92 else 4)))
 	result = {"recipe": recipe, "metal": metal, "quality": ql}
 	Game.add_craft(result)
@@ -221,7 +227,7 @@ func _quench() -> void:
 	_go(Step.SHOW)
 	Sfx.ui("fanfare" if ql >= 3 else "valide", -4.0)
 	if ql >= 3:
-		Fx.burst("eclat", _blank.position, Vector3.UP, Db.QUALITIES[ql].color)
+		Fx.burst("eclat", _blank.global_position, Vector3.UP, Db.QUALITIES[ql].color)
 
 
 func _end() -> void:

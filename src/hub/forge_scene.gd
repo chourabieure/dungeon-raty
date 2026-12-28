@@ -1,124 +1,135 @@
 class_name ForgeScene
 extends Node3D
-## La maison : boutique à l'est, forge à l'ouest, cave dessous. Éclairage statique baké, mobilier en kits.
-## Les positions du mobilier sont dupliquées dans tools/blender/maison.py (occlusion des lightmaps).
+## L'atelier : une grotte qu'on agrandit à la pioche. Tout est redessiné d'après Game.chantier (voir Chantier), jamais d'après un clic.
 
-const FURNITURE := [["fourneau", -3.2, 0.06, -3.35, 0], ["soufflet", -4.75, 0.06, -2.9, 90], ["enclume", -2.2, 0, -0.9, 90], ["baquet", -3.9, 0, -0.9, 0], ["etabli", -5.55, 0, 0.7, 90], ["coffre", -0.6, 0, -3.6, 0], ["comptoir", 1.5, 0, -1.4, 90], ["tonneau", 5.5, 0, 3.5, 0], ["tonneau", 5.45, 0, -3.5, 40], ["caisse", 0.7, 0, 3.6, 10], ["caisse", -0.4, 0, 3.6, -8], ["caisse", 0.2, 0.5, 3.6, 30], ["tonneau", -0.6, -2.8, 3.3, 0], ["caisse", -0.5, -2.8, 2.2, 12], ["tonneau", -0.55, -2.8, 0.4, 0]]
-const STANDS := [Vector3(2.7, 0, -3.25), Vector3(3.9, 0, -3.25), Vector3(5.0, 0, -3.25), Vector3(2.7, 0, 3.25), Vector3(3.9, 0, 3.25), Vector3(3.8, 0, 0)]
-const SPAWN := Vector3(-0.4, 0.05, 0.9)
-const CELLAR := Vector3(-3.0, -2.75, -1.6)
+const CELLAR := Vector3(-9.4, 0.05, 0.0)
+const SPAWN := Vector3(-1.6, 0.05, 1.4)
+const YAW := -PI * 0.5
+## Vue de l'écran titre.
+const TITLE := [Vector3(3.6, 0.25, 2.6), 0.98]
 
 var player: Player
 var env: Environment
 var shop: Shop
 var craft: ForgeGame
+var rock: HubRock
+var decor: HubDecor
+var build: BuildMode
 var fire := 1.0
-var _fire_light: Flicker
-var _displays: Array = []
+## id de meuble -> Furniture
+var furniture := {}
+var _rank := 0
 
 
 func _ready() -> void:
+	if Game.chantier.is_empty():
+		Game.chantier = Chantier.fresh()
+		Game.shelf = Chantier.fresh_shelf()
 	_environment()
-	_house()
 	add_child(Fx.new())
-	for f: Array in FURNITURE:
-		var m := Assets.node("forge", f[0], self, Vector3(f[1], f[2], f[3]), deg_to_rad(f[4]))
-		_solid(m, m.mesh.get_aabb())
-	for i in STANDS.size():
-		var m := Assets.node("forge", "presentoir", self, STANDS[i])
-		_solid(m, AABB(Vector3(-0.28, 0, -0.28), Vector3(0.56, 0.8, 0.56)))
-		_displays.append(null)
-		Interactable.make(self, STANDS[i] + Vector3.UP * 0.95, Vector3(0.7, 0.8, 0.7), _stand_prompt.bind(i), func(p: Player) -> void: Events.open_menu.emit("vitrine", {"slot": i, "scene": self, "player": p}))
-	refresh_shelf()
-	Shared.changed.connect(func(k: String, _p: Array) -> void:
-		if k == "shelf":
-			refresh_shelf())
-	_lights()
-	player = Player.new()
-	add_child(player)
-	player.lamp.visible = false
-	player.tool = Player.Tool.PICK
-	player.place(SPAWN, -PI * 0.5)
+	rock = HubRock.new()
+	rock.scene = self
+	add_child(rock)
+	decor = HubDecor.new()
+	decor.scene = self
+	decor.rock = rock
+	add_child(decor)
 	shop = Shop.new()
 	shop.scene = self
 	add_child(shop)
 	craft = ForgeGame.new()
 	craft.scene = self
 	add_child(craft)
-	_stations()
+	_rank = Chantier.rank(Game.chantier)
+	refresh()
+	_lights()
+	player = Player.new()
+	add_child(player)
+	player.lamp.visible = false
+	player.tool = Player.Tool.PICK
+	player.place(SPAWN, YAW)
+	build = BuildMode.new()
+	build.scene = self
+	add_child(build)
+	_cave_mouth()
+	Shared.changed.connect(_on_shared)
+	Shared.replaced.connect(refresh)
 	Sfx.loop("musique", "ambiance_forge", -13.0)
 
 
-func _environment() -> void:
-	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.93, 0.93, 0.84)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.46, 0.40, 0.44)
-	env.ambient_light_energy = 1.0
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.volumetric_fog_density = 0.010
-	env.volumetric_fog_albedo = Color(0.92, 0.86, 0.74)
-	env.volumetric_fog_length = 18.0
-	env.volumetric_fog_anisotropy = 0.3
-	env.fog_density = 0.0
-	env.glow_intensity = 0.3
-	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.0
-	Settings.tune(env)
-	Events.settings_changed.connect(func() -> void: Settings.tune(env))
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
+func _on_shared(k: String, _p: Array) -> void:
+	if k == "chantier":
+		refresh.call_deferred()
+	elif k == "shelf":
+		refresh_shelf.call_deferred()
 
 
-func _house() -> void:
-	var root: Node3D = (load("res://assets/models/maison.glb") as PackedScene).instantiate()
-	add_child(root)
-	var mats := {}
-	# Ordre des surfaces = ordre de TILE dans tools/blender/maison.py.
-	var order := ["planches", "pierre", "enduit", "poutre", "roche"]
-	for n: String in order:
-		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/maison.gdshader")
-		var stem := "humide_mur" if n == "roche" else "maison_" + n
-		m.set_shader_parameter("tex_a", load("res://assets/textures/%s_a.webp" % stem))
-		m.set_shader_parameter("lm_jour", load("res://assets/textures/maison_lm_jour.webp"))
-		m.set_shader_parameter("lm_feu", load("res://assets/textures/maison_lm_feu.webp"))
-		mats[n] = m
-	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		if mi.name != "rampe":
-			for s in mi.mesh.get_surface_count():
-				mi.set_surface_override_material(s, mats[order[s]])
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if mi.name != "marches":
-			var body := StaticBody3D.new()
-			body.collision_layer = 1
-			var c := CollisionShape3D.new()
-			var shape := mi.mesh.create_trimesh_shape()
-			shape.backface_collision = true
-			c.shape = shape
-			body.add_child(c)
-			add_child(body)
-		if mi.name == "rampe":
-			mi.visible = false
-	# Mur invisible sur le pas de la porte : la rue n'est pas (encore) un niveau.
-	_block(Vector3(6.2, 1.2, 0), Vector3(0.2, 2.6, 1.6))
-	_block(Vector3(-3.0, -1.6, -4.2), Vector3(3.0, 2.6, 0.3))
+# --- Dessin de l'état -------------------------------------------------------------------------------------------------
+
+func refresh() -> void:
+	var st: Dictionary = Game.chantier
+	if not st.has("built"):
+		return
+	rock.refresh()
+	decor.refresh()
+	var seen := {}
+	for b: Dictionary in st.built:
+		seen[b.id] = true
+		var old: Furniture = furniture.get(b.id)
+		if old and old.data == b:
+			continue
+		if old:
+			old.queue_free()
+		var f := Furniture.make(b, self)
+		add_child(f)
+		furniture[b.id] = f
+		if player:
+			Fx.burst("poussiere", f.position + Vector3.UP * 0.2, Vector3.UP, Color(0.7, 0.64, 0.56))
+	for id: int in furniture.keys():
+		if not seen.has(id):
+			furniture[id].queue_free()
+			furniture.erase(id)
+	var r := Chantier.rank(st)
+	if r > _rank and player:
+		Events.toast.emit("Nouveau rang : %s" % Db.RANGS[r].name, UiTheme.GOLD)
+		Sfx.ui("fanfare", -3.0)
+		get_tree().call_group("titreur", "headline", Db.RANGS[r].name, "De nouveaux plans et plus de visiteurs")
+	_rank = r
 
 
-func _block(pos: Vector3, size: Vector3) -> void:
-	var b := StaticBody3D.new()
-	b.position = pos
-	var c := CollisionShape3D.new()
-	var s := BoxShape3D.new()
-	s.size = size
-	c.shape = s
-	b.add_child(c)
-	add_child(b)
+func refresh_shelf() -> void:
+	for id: int in furniture:
+		(furniture[id] as Furniture).refresh_shelf()
 
 
-func _solid(m: Node3D, box: AABB) -> void:
+func of_type(type: String) -> Furniture:
+	for id: int in furniture:
+		if furniture[id].data.type == type:
+			return furniture[id]
+	return null
+
+
+## Où se pose un client pour regarder la place `slot` : [point au sol, objet].
+func slot_spot(slot: int) -> Array:
+	var o := Chantier.slot_owner(Game.chantier, slot)
+	if o.is_empty():
+		return []
+	var t := Transform3D(Basis(Vector3.UP, o[0].rot * PI * 0.5), Chantier.centre(o[0]))
+	var p := Furniture.slot_pos(o[1])
+	return [t * Vector3(p.x, 0, 1.25), t * p]
+
+
+static func announce(got: Dictionary) -> void:
+	var parts := []
+	for k: String in got:
+		parts.append("+%d %s" % [got[k], Db.item_name(k).to_lower()])
+		Game.discover(k)
+	if parts:
+		Events.toast.emit(", ".join(parts), Color(0.95, 0.9, 0.75))
+		Sfx.ui("ramasse", -7.0)
+
+
+static func solid(m: Node3D, box: AABB) -> void:
 	var b := StaticBody3D.new()
 	var c := CollisionShape3D.new()
 	var s := BoxShape3D.new()
@@ -129,90 +140,79 @@ func _solid(m: Node3D, box: AABB) -> void:
 	m.add_child(b)
 
 
+# --- Décor fixe -------------------------------------------------------------------------------------------------------
+
+func _environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.10, 0.085, 0.09)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.50, 0.44, 0.48)
+	env.ambient_light_energy = 1.0
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.volumetric_fog_density = 0.014
+	env.volumetric_fog_albedo = Color(0.86, 0.80, 0.68)
+	env.volumetric_fog_length = 28.0
+	env.volumetric_fog_anisotropy = 0.3
+	env.fog_light_color = Color(0.40, 0.36, 0.32)
+	env.fog_density = 0.012
+	env.glow_intensity = 0.3
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.0
+	Settings.tune(env)
+	Events.settings_changed.connect(func() -> void: Settings.tune(env))
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+
 func _lights() -> void:
-	_fire_light = Flicker.make(self, Vector3(-3.2, 1.15, -2.35), Color(1.0, 0.72, 0.45), 1.9, 7.0, 1.0)
-	var fl := Camp.flames(0.22)
-	fl.position = Vector3(-3.2, 0.80, -2.95)
-	add_child(fl)
-	for p: Vector3 in [Vector3(1.5, 2.15, -1.4), Vector3(3.8, 2.3, 1.6), Vector3(-1.2, 2.2, 1.2), Vector3(-5.6, -1.0, 1.0), Vector3(-0.5, -1.0, -1.4)]:
-		var lan := Assets.node("gobelin", "lanterne", self, p + Vector3.UP * 0.14)
-		lan.scale = Vector3.ONE * 1.3
-		Flicker.make(self, p, Color(1.0, 0.84, 0.62), 1.1, 5.0, 0.8).set_meta("s", false)
-	# Jour par la porte et les fenêtres : visible dans la poussière.
-	for d: Array in [[Vector3(6.9, 2.2, 0), Vector3(3.0, 0.2, -0.3), 34.0], [Vector3(6.9, 2.6, 2.4), Vector3(3.6, 0.1, 1.6), 24.0], [Vector3(3.7, 2.9, -5.0), Vector3(3.5, 0.2, -1.5), 24.0]]:
-		var s := SpotLight3D.new()
-		s.light_color = Color(1.0, 0.97, 0.88)
-		s.light_energy = 3.0
-		s.light_volumetric_fog_energy = 5.0
-		s.spot_range = 8.5
-		s.spot_angle = d[2]
-		s.spot_attenuation = 0.5
-		add_child(s)
-		s.look_at_from_position(d[0], d[1])
-		LightBudget.register(s)
-	var g := OmniLight3D.new()
-	g.position = Vector3(-3.0, -2.0, -5.0)
-	g.light_color = Color(0.72, 0.86, 0.66)
-	g.light_energy = 1.4
-	g.omni_range = 4.5
-	g.light_volumetric_fog_energy = 5.0
-	add_child(g)
-	LightBudget.register(g, false)
-	for i in 5:
-		Assets.node("grotte", "champi_a", self, Vector3(-3.7 + i * 0.36, -2.8, -4.4 - 0.5 * (i % 3)), i * 1.7)
+	# Une faille dans la voûte : le seul jour du camp de départ.
+	var top := rock.march(Vector3(1.0, 2.5, -1.0), Vector3.UP)
+	var s := SpotLight3D.new()
+	s.light_color = Color(1.0, 0.96, 0.84)
+	s.light_energy = 5.0
+	s.light_volumetric_fog_energy = 4.0
+	s.spot_range = 11.0
+	s.spot_angle = 32.0
+	s.spot_attenuation = 0.5
+	add_child(s)
+	s.look_at_from_position((top.pos if top else Vector3(1, 5.4, -1)) + Vector3.DOWN * 0.3, Vector3(0.2, 0, 0.6))
+	LightBudget.register(s)
 	var b := LightBudget.new()
 	b.focus = func() -> Vector3: return player.head.global_position
 	add_child(b)
 
 
-func _stations() -> void:
-	Interactable.make(self, Vector3(-3.2, 0.95, -2.7), Vector3(1.3, 1.0, 0.9), "Forger", func(p: Player) -> void: Events.open_menu.emit("recettes", {"scene": self, "player": p}))
-	Interactable.make(self, Vector3(-5.5, 0.95, 0.7), Vector3(0.9, 0.9, 1.6), "Établi : améliorer l'équipement", func(p: Player) -> void: Events.open_menu.emit("ameliorations", {"player": p}))
-	Interactable.make(self, Vector3(0.2, 0.7, 3.4), Vector3(1.8, 1.3, 0.9), "Acheter des provisions", func(p: Player) -> void: Events.open_menu.emit("marchand", {"player": p}))
-	Interactable.make(self, Vector3(-0.6, 0.5, -3.4), Vector3(0.9, 0.9, 0.8), "Coffre : réserve et bestiaire", func(p: Player) -> void: Events.open_menu.emit("sac", {"player": p}))
-	Interactable.make(self, Vector3(5.9, 1.1, 0), Vector3(0.7, 2.0, 1.4), shop.door_prompt, func(_p: Player) -> void: shop.open_shop())
-	Interactable.make(self, Vector3(-3.0, -1.7, -3.6), Vector3(2.0, 2.0, 1.2), "Descendre dans la grotte", func(p: Player) -> void: Events.open_menu.emit("descente", {"player": p}))
-	Assets.node("forge", "enseigne", self, Vector3(5.7, 2.45, 0), -PI * 0.5).scale = Vector3.ONE * 0.8
+func _cave_mouth() -> void:
+	var p := Chantier.pos(Vector2i(-6, 0))
+	Assets.node("grotte", "puits", self, p, PI * 0.5)
+	Flicker.make(self, p + Vector3(0, 0.7, 0), Color(0.72, 0.86, 0.66), 1.1, 5.0, 2.0).set_meta("s", false)
+	Interactable.make(self, p + Vector3.UP * 0.7, Vector3(2.0, 1.6, 1.8), "Descendre dans la grotte", func(pl: Player) -> void: Events.open_menu.emit("descente", {"player": pl}))
 
 
-func _stand_prompt(i: int) -> String:
-	var it: Variant = Game.shelf[i]
-	if it:
-		return "%s : %d or" % [Db.craft_name(it), it.price]
-	return "Mettre en vitrine" if not Game.crafted.is_empty() else "Présentoir vide"
+# --- Gestes -----------------------------------------------------------------------------------------------------------
+
+func sleep_prompt() -> String:
+	return "" if shop.opened else "Dormir jusqu'à demain"
 
 
-func refresh_shelf() -> void:
-	for i in STANDS.size():
-		if _displays[i]:
-			_displays[i].queue_free()
-			_displays[i] = null
-		var it: Variant = Game.shelf[i]
-		if it:
-			var pivot := Node3D.new()
-			pivot.position = STANDS[i] + Vector3.UP * 0.86
-			add_child(pivot)
-			var m := Assets.craft(it, pivot)
-			_pose(m, it.recipe)
-			_displays[i] = pivot
+func sleep(_p: Player) -> void:
+	Shared.ask("fin_journee")
+	Sfx.ui("soin", -4.0)
+	Events.toast.emit("Jour %d. La grotte a bougé cette nuit." % Game.day, UiTheme.GOLD)
 
 
-## Présentation de chaque type d'objet sur le coussin.
-func _pose(m: Node3D, recipe: String) -> void:
-	match recipe:
-		"epee", "dague", "hache":
-			m.rotation_degrees = Vector3(0, 0, 78)
-			m.position = Vector3(0.22 if recipe != "hache" else 0.0, 0.05, 0)
-		"bouclier":
-			m.rotation_degrees = Vector3(-18, 0, 0)
-			m.position.y = 0.30
+func _unhandled_input(e: InputEvent) -> void:
+	if player == null or player.frozen or craft.active() or build.active():
+		return
+	if e.is_action_pressed("use_item"):
+		get_viewport().set_input_as_handled()
+		Events.open_menu.emit("chantier", {"scene": self, "player": player})
 
 
 func _process(_d: float) -> void:
-	for p: Variant in _displays:
-		if p:
-			p.rotation.y = sin(Time.get_ticks_msec() * 0.0005) * 0.6
-	var t := Time.get_ticks_msec() * 0.001
 	fire = lerpf(fire, 1.0, 0.02)
-	_fire_light.base = 1.9 * fire
-	RenderingServer.global_shader_parameter_set("forge_feu", fire * (0.88 + 0.07 * sin(t * 9.0) + 0.06 * sin(t * 15.7) + 0.04 * sin(t * 29.0)))
+	var f := of_type("forge")
+	if f and f.fire:
+		f.fire.base = 1.9 * fire

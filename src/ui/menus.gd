@@ -6,6 +6,10 @@ extends RefCounted
 const STAT_LABELS := {"pioche": ["Puissance de minage", "%d"], "arme": ["Dégâts", "%d"], "armure": ["Points de vie", "%d"], "sac": ["Places de minerai", "%d"], "lanterne": ["Portée de la lumière", "%d m"], "bottes": ["Endurance", "%d"]}
 
 
+## Métal le plus rare que fond chaque niveau de forge.
+const FONTE := [2, 4, 5]
+
+
 static func open(id: String, a: Dictionary) -> ListMenu:
 	if id == "titre":
 		var tm := TitleMenu.new()
@@ -42,6 +46,7 @@ static func open(id: String, a: Dictionary) -> ListMenu:
 		"attente":
 			m.closable = false
 			m.build = _waiting.bind(m)
+		_: AtelierMenus.open(id, m, a)
 	return m
 
 
@@ -57,8 +62,12 @@ static func item_fiche(id: String) -> Dictionary:
 		return {"title": m.name, "kicker": "Minerai, rareté %d sur %d" % [m.tier, Db.METAL_ORDER.size()], "note": "Se trouve ici : %s." % ", ".join(where),
 			"stats": [{"icon": "piece", "label": "Valeur à l'unité", "value": "%d or" % m.value}, {"icon": "pioche", "label": "Dureté du filon", "value": m.hp}, {"icon": "eclair", "label": "Chaleur de fonte", "value": "%d %%" % roundi(m.melt * 100)}]}
 	var it: Dictionary = Db.ITEMS[id]
-	var kind := "Provision" if it.get("shop", false) else ("Plat cuisiné" if it.has("heal") else "Ingrédient")
+	var kind: String = "Provision" if it.get("shop", false) else ("Plat cuisiné" if it.has("heal") else ("Gemme" if it.has("gem") else (["", "Matériau brut", "Matériau travaillé"][it.mat] if it.has("mat") else "Ingrédient")))
 	var f := {"title": it.name, "kicker": kind, "note": it.blurb, "stats": _item_stats(it)}
+	if it.has("gem"):
+		f.stats = [{"icon": "piece", "label": "Sertie, multiplie le prix par", "value": str(it.gem).replace(".", ",")}]
+	if it.has("mat"):
+		f.strip = {"title": "Sert à bâtir", "items": _builds_with(id)}
 	if kind == "Ingrédient":
 		var dishes := _dishes_with(id)
 		if dishes:
@@ -86,6 +95,14 @@ static func _dishes_with(id: String) -> Array:
 		if c.needs.has(id) and c.out not in seen:
 			seen.append(c.out)
 			out.append({"icon": c.out, "known": Game.codex.has(c.out)})
+	return out
+
+
+static func _builds_with(id: String) -> Array:
+	var out := []
+	for b: String in Db.BUILDS:
+		if out.size() < 6 and Db.BUILDS[b].cout.any(func(c: Dictionary) -> bool: return c.has(id)):
+			out.append({"icon": "plan_" + b})
 	return out
 
 
@@ -122,6 +139,8 @@ static func _recipes(t: int, a: Dictionary) -> Dictionary:
 	var metal: String = Db.METAL_ORDER[t]
 	var m: Dictionary = Db.METALS[metal]
 	var has: int = Game.stock.get(metal, 0)
+	var lvl: int = Chantier.first(Game.chantier, "forge").get("lvl", 0)
+	var cold: bool = m.tier > FONTE[lvl]
 	var rows := []
 	for id: String in Db.RECIPES:
 		var r: Dictionary = Db.RECIPES[id]
@@ -138,11 +157,13 @@ static func _recipes(t: int, a: Dictionary) -> Dictionary:
 		f.needs_title = "Minerai nécessaire"
 		f.verb = "Forger"
 		f.why = "Il manque " + _ore(r.ore - has, metal)
+		if cold:
+			f.why = "Forge trop froide : il faut un " + ("fourneau" if m.tier <= FONTE[1] else "haut fourneau")
 		if locked:
 			f.unknown = "Recette inconnue"
 			f.hint = "Descends plus bas pour l'apprendre."
 			f.why = "Recette inconnue"
-		var line := {"text": r.name if not locked else "???", "icon": craft_icon(id, metal), "known": not locked, "tag": "%d minerai%s" % [r.ore, "s" if r.ore > 1 else ""] if not locked else "", "off": locked or has < r.ore, "verb": "Forger", "fiche": f, "act": func() -> String:
+		var line := {"text": r.name if not locked else "???", "icon": craft_icon(id, metal), "known": not locked, "tag": "%d minerai%s" % [r.ore, "s" if r.ore > 1 else ""] if not locked else "", "off": locked or cold or has < r.ore, "verb": "Forger", "fiche": f, "act": func() -> String:
 			var craft: ForgeGame = a.scene.craft
 			Game.pay({metal: r.ore}, func(ok: bool) -> void:
 				if ok and is_instance_valid(craft):
@@ -220,7 +241,7 @@ static func _shelf(_t: int, a: Dictionary) -> Dictionary:
 		var it: Dictionary = Game.crafted[i]
 		var f := craft_fiche(it.recipe, it.metal, it.quality)
 		var mem: Dictionary = Game.price_memory.get("%s/%s/%d" % [it.recipe, it.metal, it.quality], {})
-		f.kicker = "Qualité : %s" % Db.QUALITIES[it.quality].name.to_lower()
+		f.kicker = _quality(it)
 		f.stats = _memory_stats(mem)
 		f.verb = "Exposer"
 		rows.append({"text": Db.craft_name(it), "icon": craft_icon(it.recipe, it.metal), "medal": it.quality, "verb": "Exposer", "fiche": f, "act": func() -> void:
@@ -228,6 +249,10 @@ static func _shelf(_t: int, a: Dictionary) -> Dictionary:
 			Game.shelve(it, slot, mem.ok if mem.has("ok") else maxi(1, roundi(Db.fair_price(it) * randf_range(0.6, 0.9))))
 			Sfx.ui("ramasse", -6.0)})
 	return {"title": "Présentoir %d" % (slot + 1), "count": "%d à vendre" % rows.size(), "subtitle": "Choisis un objet à exposer.", "layout": "grille", "cols": 4, "lines": 3, "cell": 140.0, "rows": rows, "empty": "Rien à vendre.\nVa forger, les clients attendent.", "fiche": {"art": "raty", "title": "Vitrine vide", "note": "Une étagère vide ne nourrit pas son gobelin."} if rows.is_empty() else {}}
+
+
+static func _quality(it: Dictionary) -> String:
+	return "Qualité : %s" % Db.QUALITIES[it.quality].name.to_lower() + (", %s serti" % Db.item_name(it.gem).to_lower() if it.get("gem", "") else "")
 
 
 static func _memory_stats(mem: Dictionary) -> Array:
@@ -242,7 +267,7 @@ static func _memory_stats(mem: Dictionary) -> Array:
 static func _price(cur: Dictionary, slot: int, a: Dictionary) -> Dictionary:
 	var mem: Dictionary = Game.price_memory.get("%s/%s/%d" % [cur.recipe, cur.metal, cur.quality], {})
 	var f := craft_fiche(cur.recipe, cur.metal, cur.quality)
-	f.kicker = "Qualité : %s" % Db.QUALITIES[cur.quality].name.to_lower()
+	f.kicker = _quality(cur)
 	f.scale = {"price": cur.price}
 	f.merge({"note": "Personne n'a encore vu ce prix. Regarde bien leur tête."} if mem.is_empty() else {"note": "Tu te souviens de leurs têtes :"}, true)
 	f.scale.merge(mem)
@@ -305,12 +330,12 @@ static func _camp(_t: int, a: Dictionary) -> Dictionary:
 	return {"title": "Camp", "subtitle": "Tout se mange. Certaines choses une seule fois.", "layout": "grille", "cols": 4, "cell": 140.0, "foot": 30.0, "rows": rows, "money": false}
 
 
-static func _dish_fiche(c: Dictionary) -> Dictionary:
+static func _dish_fiche(c: Dictionary, store: Dictionary = Game.bag) -> Dictionary:
 	var out: Dictionary = Db.ITEMS[c.out]
 	var needs := []
 	var ready := true
 	for k: String in c.needs:
-		var have: int = Game.bag.get(k, 0)
+		var have: int = store.get(k, 0)
 		ready = ready and have >= c.needs[k]
 		needs.append({"icon": k, "have": have, "need": c.needs[k], "known": have > 0 or Game.codex.has(k)})
 	return {"title": out.name, "kicker": "Plat cuisiné", "note": out.blurb, "unknown": "Plat jamais goûté", "hint": "Réunis les ingrédients au coin d'un feu.", "stats": _item_stats(out), "needs": needs, "needs_title": "Ingrédients", "art_size": 190.0, "ready": ready}
@@ -328,13 +353,13 @@ static func _notebook(t: int) -> Dictionary:
 
 static func _bag() -> Dictionary:
 	var rows := []
-	for src: Array in [[Game.bag, "Dans le sac"], [Game.pouch, "Dans la besace"], [Game.stock, "Au coffre de la forge"]]:
+	for src: Array in [[Game.bag, "Dans le sac"], [Game.pouch, "Dans la besace"], [Game.stock, "Dans la réserve"]]:
 		for k: String in src[0]:
 			var f := item_fiche(k)
 			f.kicker = "%s : %d" % [src[1], src[0][k]]
 			rows.append({"text": Db.item_name(k), "icon": k, "n": src[0][k], "fiche": f})
 	var full := int(Game.stat("sac"))
-	return {"title": "Réserve", "count": "Sac %d / %d" % [Game.bag_count(), full], "layout": "grille", "cols": 5, "lines": 4, "cell": 112.0, "rows": rows, "empty": "Rien. Le vide. Des miettes.", "fiche": {"art": "raty", "title": "Poches vides", "note": "La grotte est juste en dessous."} if rows.is_empty() else {}}
+	return {"title": "Réserve", "count": "Sac %d / %d" % [Game.bag_count(), full], "layout": "grille", "cols": 5, "lines": 4, "cell": 112.0, "rows": rows, "empty": "Rien. Le vide. Des miettes.", "fiche": {"art": "raty", "title": "Poches vides", "note": "La grotte est juste à côté."} if rows.is_empty() else {}}
 
 
 static func _works() -> Dictionary:
@@ -396,7 +421,7 @@ static func _cookbook() -> Dictionary:
 			f.stats = []
 		known += int(Game.codex.has(id))
 		rows.append({"text": Db.ITEMS[id].name if Game.codex.has(id) else "???", "icon": id, "known": Game.codex.has(id), "fiche": f})
-	return {"title": "Cuisine", "count": "%d / %d goûtés" % [known, rows.size()], "subtitle": "Se prépare au feu de camp, sous terre.", "layout": "grille", "cols": 3, "foot": 30.0, "rows": rows}
+	return {"title": "Cuisine", "count": "%d / %d goûtés" % [known, rows.size()], "subtitle": "Se prépare au feu d'un camp, ou à la cuisine de l'atelier.", "layout": "grille", "cols": 3, "foot": 30.0, "rows": rows}
 
 
 # --- Pause, réglages, titre ---------------------------------------------------------------------------------------------

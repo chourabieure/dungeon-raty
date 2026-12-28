@@ -1,36 +1,49 @@
 class_name Customer
 extends Node3D
-## Client : entre, regarde un ou deux objets, réagit au prix, paie ou s'en va.
+## Aventurier : arrive par une route, regarde un ou plusieurs objets, réagit au prix, paie et repart d'où il vient.
+## `look` (graine), `entry`, la position et le texte suffisent à l'afficher ailleurs ; toute la décision est ici.
 
 enum State { ENTER, BROWSE, LOOK, TO_COUNTER, WAIT, LEAVE }
 
-const DOOR := Vector3(6.6, 0, 0)
+const SPEED := 2.3
 
 var shop: Shop
+var entry := "est"
+var look := 0
 var state := State.ENTER
 var slot := -1
 var item: Dictionary = {}
 var mood := 0
 var _seen := []
 var _path: Array[Vector3] = []
+var _aim := Vector3.ZERO
 var _t := 0.0
-var _phase := randf() * TAU
+var _phase := 0.0
 var _body: Node3D
 var _head: Node3D
 var _label: Label3D
 var _label_t := 0.0
-var _taste := randf_range(0.92, 1.28)
-var _looks := randi_range(1, 3)
+var _taste := 1.0
+var _looks := 2
+var _patience := 28.0
+var _lane := 0.0
 
 
 func _ready() -> void:
-	position = DOOR
+	var rng := RandomNumberGenerator.new()
+	rng.seed = look
+	_phase = rng.randf() * TAU
+	_taste = rng.randf_range(0.92, 1.28) + Db.ENTREES[entry].bourse
+	_looks = rng.randi_range(2, 4)
+	_lane = rng.randf_range(-0.42, 0.42)
+	_patience = Chantier.patience(Game.chantier)
+	position = Chantier.pos(Chantier.entry_cell(entry))
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_body = Node3D.new()
 	add_child(_body)
-	Assets.node("forge", ["client_a", "client_b", "client_c"].pick_random(), _body)
-	_head = Assets.node("forge", ["tete_nain", "tete_elfe", "tete_orc", "tete_mage"].pick_random(), _body, Vector3(0, 1.04, -0.02))
-	_body.scale = Vector3(randf_range(0.92, 1.12), randf_range(0.92, 1.15), 1.0)
+	Assets.node("forge", ["client_a", "client_b", "client_c"][rng.randi() % 3], _body)
+	_head = Assets.node("forge", ["tete_nain", "tete_elfe", "tete_orc", "tete_mage"][rng.randi() % 4], _body, Vector3(0, 1.04, -0.02))
+	_body.scale = Vector3(rng.randf_range(0.92, 1.12), rng.randf_range(0.92, 1.15), 1.0)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font = load("res://assets/fonts/texte_gras.woff2")
@@ -49,24 +62,34 @@ func say(text: String, color: Color) -> void:
 	_label_t = 2.6
 
 
+## Suit les cases libres jusqu'à `goal` ; chacun marche un peu décalé, pour ne pas défiler en file indienne.
+func _walk(goal: Vector3) -> bool:
+	var cells := Chantier.path(Game.chantier, Chantier.cell_at(position), Chantier.cell_at(goal))
+	_path.clear()
+	for i in range(1, cells.size() - 1):
+		var side := Vector3(cells[i].y - cells[i - 1].y, 0, cells[i - 1].x - cells[i].x)
+		_path.append(Chantier.pos(cells[i]) + side * _lane)
+	_path.append(goal)
+	return not cells.is_empty()
+
+
 func _next() -> void:
 	slot = shop.pick_slot(_seen) if _seen.size() < _looks else -1
-	if slot < 0:
+	var spot := shop.scene.slot_spot(slot) if slot >= 0 else []
+	if spot.is_empty() or not _walk(spot[0]):
 		if _seen.is_empty():
 			say("Rien pour moi…", Color(0.8, 0.8, 0.8))
 		_leave()
 		return
 	_seen.append(slot)
-	var s: Vector3 = ForgeScene.STANDS[slot]
-	var stop := s + (Vector3(0.95, 0, 0) if slot == 5 else Vector3(0, 0, 0.85 if s.z < 0 else -0.85))
-	_path.assign([Vector3(4.95, 0, 0), stop] if state == State.ENTER else [Vector3(4.85, 0, signf(position.z) * 1.2), stop])
+	_aim = spot[1]
 	state = State.BROWSE
 
 
 func _leave() -> void:
 	state = State.LEAVE
 	slot = -1
-	_path = [Vector3(4.95, 0, signf(position.z) * 0.8), Vector3(5.2, 0, 0), DOOR]
+	_walk(Chantier.pos(Chantier.entry_cell(entry)))
 
 
 func _process(delta: float) -> void:
@@ -75,33 +98,35 @@ func _process(delta: float) -> void:
 	_label.visible = _label_t > 0.0
 	_label.position.y = 1.75 + 0.05 * sin(_t * 3.0)
 	var moving := false
-	if state == State.TO_COUNTER or state == State.WAIT:
+	if state == State.WAIT or (state == State.TO_COUNTER and _path.size() <= 1):
 		_path = [shop.counter_spot(self)]
 	if not _path.is_empty():
 		var to := _path[0] - position
 		to.y = 0
 		if to.length() > 0.08:
 			moving = true
-			position += to.normalized() * minf(1.7 * delta, to.length())
+			var pace: float = Db.ROUTES[int(Game.chantier.floors.get(Chantier.key(Chantier.cell_at(position)), 0))].get("vitesse", 1.0)
+			position += to.normalized() * minf(SPEED * pace * delta, to.length())
 			_face(to, delta)
 		else:
 			_path.pop_front()
 			if _path.is_empty():
 				_arrived()
-	_phase += delta * (9.0 if moving else 2.0)
+	_phase += delta * (10.0 if moving else 2.0)
 	# Dandinement
 	_body.rotation.z = sin(_phase) * (0.08 if moving else 0.012)
 	_body.position.y = absf(sin(_phase)) * (0.05 if moving else 0.0)
 	_head.rotation.z = -sin(_phase + 0.6) * (0.10 if moving else 0.03)
 	match state:
 		State.LOOK:
-			_face(ForgeScene.STANDS[slot] - position, delta)
+			_face(_aim - position, delta)
 			_head.rotation.x = 0.25 + sin(_t * 2.4) * 0.08
-			if _t > 2.0:
+			if _t > 1.8:
 				_judge()
 		State.WAIT:
-			_face(Vector3(-1, 0, 0), delta)
-			if _t > 28.0:
+			if not moving:
+				_face(shop.counter_dir(), delta)
+			if _t > _patience:
 				say("Je n'ai pas toute la vie !", Color(1, 0.5, 0.4))
 				Shared.ask("client_prend", {"slot": slot, "it": item})
 				_leave()
@@ -112,11 +137,12 @@ func _face(dir: Vector3, delta: float) -> void:
 
 
 func _arrived() -> void:
-	_t = 0.0
 	match state:
 		State.BROWSE:
+			_t = 0.0
 			state = State.LOOK
 		State.TO_COUNTER:
+			_t = 0.0
 			state = State.WAIT
 			say("%d or, c'est ça ?" % item.price, Color(1, 0.9, 0.6))
 		State.LEAVE:
@@ -125,7 +151,7 @@ func _arrived() -> void:
 
 
 func _judge() -> void:
-	var it: Variant = Game.shelf[slot]
+	var it: Variant = Game.shelf[slot] if slot < Game.shelf.size() else null
 	if it == null:
 		_next()
 		return
@@ -133,21 +159,24 @@ func _judge() -> void:
 	var ratio: float = it.price / float(fair)
 	var key := "%s/%s/%d" % [it.recipe, it.metal, it.quality]
 	var mem: Dictionary = Game.price_memory.get(key, {}).duplicate()
-	if ratio <= _taste:
+	var owner_ := Chantier.slot_owner(Game.chantier, slot)
+	var prime: float = Db.BUILDS[owner_[0].type].get("prime", 0.0) if owner_ else 0.0
+	if ratio <= _taste + prime:
 		mood = 1 if ratio < 0.85 else 0
 		say(["Une affaire !", "Je prends !"][1 - mood], Color(0.6, 1.0, 0.5) if mood else Color(1, 0.95, 0.7))
 		mem["ok"] = maxi(mem.get("ok", 0), it.price)
 		item = it
 		Shared.ask("client_prend", {"slot": slot, "it": null})
+		Shared.ask("prix_vu", {"k": key, "mem": mem})
 		state = State.TO_COUNTER
+		if not _walk(shop.counter_spot(self)):
+			_leave()
 	else:
 		say("Trop cher !" if ratio < 1.6 else "Tu rêves, gobelin !", Color(1, 0.6, 0.4))
 		mem["non"] = mini(mem.get("non", 999999), it.price)
 		Sfx.at("grogne", global_position + Vector3.UP, -8.0)
 		Shared.ask("prix_vu", {"k": key, "mem": mem})
 		_next()
-		return
-	Shared.ask("prix_vu", {"k": key, "mem": mem})
 
 
 func paid(tip: int) -> void:

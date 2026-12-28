@@ -55,10 +55,21 @@ func _ready() -> void:
 	var p: Variant = main.scene.player
 	print("Forge"); ok(not p.frozen, "joueur libre")
 	await frames(30); ok(p.is_on_floor(), "au sol")
-	ok(await walk_to(p, Vector3(-1.2, 0, 1.9)) and await walk_to(p, Vector3(-1.1, 0, 3.25)) and await walk_to(p, Vector3(-5.3, -2.8, 3.25), 600), "descend l'escalier")
-	ok(p.global_position.y < -2.4, "arrive dans la cave (y=%.2f)" % p.global_position.y)
-	ok(await walk_to(p, Vector3(-3.0, -2.8, -2.6), 600), "atteint l'entrée de la grotte")
-	p.face(Vector3(-3, -1.8, -3.8)); await frames(8); await tap("interact"); await frames(4)
+	print("Chantier")
+	ok(await walk_to(p, Vector3(-4.0, 0, 4.6), 300, 0.4), "va au mur sud"); var rocks: int = G.stock.get("pierre", 0)
+	for i in 10:
+		if G.chantier.dug.has("-2,3"): break
+		p.face(Vector3(-4.0, 0.9, 7.0)); await tap("attack"); await frames(34)
+	ok(G.chantier.dug.has("-2,3") and G.stock.pierre > rocks, "case creusée : %s" % G.stock)
+	await until(func() -> bool: return not main.scene.rock.busy()); await frames(4)
+	ok(await walk_to(p, Vector3(-4.0, 0, 6.2), 200, 0.4), "entre dans la case creusée"); ok(await walk_to(p, Vector3(-4.0, 0, 3.6), 200, 0.4), "en ressort")
+	G.stock["bois"] = 9; await tap("use_item"); await frames(10); ok(main.menus.size() == 1, "menu du chantier")
+	await tap("ui_cancel"); await frames(20); main.scene.build.start("batir", "tonneau"); p.face(Vector3(-4.0, 0.0, 6.0)); await frames(3)
+	ok(main.scene.build.why == "", "emplacement libre %s" % main.scene.build.why); await tap("attack"); await frames(4)
+	ok(Chantier.count(G.chantier, "tonneau") == 1 and G.stock.get("bois", 0) == 6, "tonneau posé"); main.scene.build.stop()
+	ok(p.tool == 0 and not main.scene.build.active(), "pioche rendue")
+	ok(await walk_to(p, Vector3(-3.4, 0, 0.0), 300) and await walk_to(p, Vector3(-10.2, 0, 0.0), 600), "rejoint l'entrée de la grotte")
+	p.face(Vector3(-12, 0.6, 0)); await frames(8); await tap("interact"); await frames(4)
 	ok(main.menus.size() == 1, "menu de descente")
 	await tap("ui_accept")
 	ok(await until(func() -> bool: return main.scene is CaveScene and not main._busy), "grotte chargée")
@@ -168,13 +179,13 @@ func _ready() -> void:
 	var it: Dictionary = G.crafted.pop_back(); it.price = roundi(DB.fair_price(it) * 0.8); G.shelf[0] = it
 	var it2: Dictionary = {"recipe": "dague", "metal": "fer", "quality": 1, "price": 99999}; G.shelf[1] = it2
 	main.scene.refresh_shelf(); var gold: int = G.money
-	p.place(Vector3(0.6, 0.05, -1.4), -PI * 0.5); await frames(5)
+	p.place(Vector3(2.7, 0.05, 0), -PI * 0.5); await frames(5)
 	main.scene.shop.open_shop()
-	for i in 12000:
+	for i in 16000:
 		if not main.scene.shop.opened: break
 		if i % 20 == 0:
-			p.face(Vector3(1.5, 1.0, -1.4))
-			if main.scene.shop._till_prompt() != "": await tap("interact")
+			p.face(Vector3(4.0, 1.0, 0))
+			if main.scene.shop.till_prompt() != "": await tap("interact")
 		await get_tree().process_frame
 	ok(not main.scene.shop.opened and G.day == 2, "journée terminée")
 	ok(G.money > gold, "vente encaissée : +%d or" % (G.money - gold)); ok(G.shelf[1] != null, "prix absurde refusé")

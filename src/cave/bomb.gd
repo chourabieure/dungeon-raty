@@ -61,5 +61,5 @@ func _break(p: Vector3) -> void:
 		if d < 4.0:
 			m.hurt(int(60 * (1.2 - d / 4.0)), p, 11.0, true)
 	for o in get_tree().get_nodes_in_group("filon"):
-		if o.global_position.distance_to(p) < 2.6 and Game.stat("pioche") >= Db.METALS[o.metal].tier:
+		if o.global_position.distance_to(p) < 2.6 and Game.stat("pioche") >= o.needs():
 			o.blast()

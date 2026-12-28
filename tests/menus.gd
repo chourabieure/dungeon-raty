@@ -56,12 +56,16 @@ func _ready() -> void:
 	main._start.call(); main.menus[0].close()
 	while not main.playing or main._busy or main.hud.player.frozen: await get_tree().process_frame
 	var s: Variant = main.scene; var camp := Camp.new()
-	var all := {"sac": {}, "recettes": {"scene": s}, "marchand": {}, "ameliorations": {}, "vitrine": {"slot": 0, "scene": s}, "descente": {}, "camp": {"camp": camp, "player": s.player}, "pause": {"cave": true}, "reglages": {}, "coffre": {}, "mondes": {}, "inviter": {}, "plusieurs": {}}
+	var all := {"sac": {}, "recettes": {"scene": s}, "marchand": {}, "ameliorations": {}, "vitrine": {"slot": 0, "scene": s}, "descente": {}, "camp": {"camp": camp, "player": s.player}, "pause": {"cave": true}, "reglages": {}, "coffre": {}, "mondes": {}, "inviter": {}, "plusieurs": {}, "chantier": {"scene": s}, "cuisine": {}, "sertir": {}, "poste": {"poste": "taille"}}
+	# Trois étals : six places, comme une boutique lancée.
+	var w: Dictionary = BuildMode.world().merged({"stock": {"bois": 99, "fibre": 99}, "money": 999}, true); var more := 0
+	for c in 25: more += int(more < 2 and Chantier.act(w, {"do": "build", "type": "etal", "x": c % 5 - 2, "z": c / 5 - 2, "rot": 0}).ok)
+	ok(more == 2 and G.shelf.size() == 6, "deux étals en plus")
 	for full: bool in [false, true]:
 		print("Partie avancée" if full else "Partie neuve")
 		if full:
 			G.money = 9999; G.deepest = 4; G.bag = {"viande_rat": 2, "champignon": 3, "os": 3, "chair_zombie": 1}
-			for k: String in Db.METALS: G.stock[k] = 40
+			for k: String in Db.METALS.keys() + Db.ITEMS.keys(): G.stock[k] = 40
 			for k: String in Db.MOBS: G.bestiary[k] = 30
 			for k: String in G.levels: G.levels[k] = Db.UPGRADES[k].values.size() - 1
 			for i in 14: G.crafted.append({"recipe": Db.RECIPES.keys()[i % 6], "metal": Db.METAL_ORDER[i % 5], "quality": i % 5})

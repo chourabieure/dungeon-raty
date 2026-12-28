@@ -58,7 +58,7 @@ func _title() -> void:
 	var p: Player = scene.player
 	p.freeze(true)
 	p.hands.visible = false
-	p.place(Vector3(0.9, 0.35, 1.9), 0.85)
+	p.place(ForgeScene.TITLE[0], ForgeScene.TITLE[1])
 	open_menu("titre", {"start": _start})
 	_fade_to(0.0, 0.8)
 
@@ -88,7 +88,7 @@ func _on_request(where: String, a: Dictionary) -> void:
 		var alive: bool = a.get("alive", true)
 		var got := Game.bank_bag(1.0 if alive else 0.5)
 		await _go("forge", func() -> Node3D: return ForgeScene.new(), 0.45 if alive else 1.2)
-		scene.player.place(ForgeScene.CELLAR, 0.0 + PI)
+		scene.player.place(ForgeScene.CELLAR, ForgeScene.YAW)
 		if not alive:
 			hud.headline("Remonté par la peau du cou", "La moitié du sac est restée en bas")
 		elif got:

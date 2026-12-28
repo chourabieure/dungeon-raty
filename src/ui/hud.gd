@@ -46,6 +46,7 @@ func _ready() -> void:
 	g.set_offset(0, 0.45)
 	g.set_color(1, Color(1, 1, 1, 1))
 	_vignette.gradient = g
+	add_to_group("titreur")
 	Events.toast.connect(func(t: String, c: Color) -> void:
 		if not _toasts.is_empty() and _toasts[-1].text == t and _toasts[-1].t > 2.0:
 			_toasts[-1].n += 1
@@ -280,16 +281,16 @@ func objective() -> String:
 	var sellable := not Game.crafted.is_empty()
 	var stocked: bool = Game.shelf.any(func(x: Variant) -> bool: return x != null)
 	if sellable:
-		return "Expose tes objets sur les présentoirs"
+		return "Expose tes objets sur un étal"
 	var forgeable := false
 	for m: String in Db.METAL_ORDER:
 		if Game.stock.get(m, 0) >= 2:
 			forgeable = true
 	if forgeable:
-		return "Forge au fourneau avant d'ouvrir" if not stocked else "Forge encore, ou ouvre la boutique"
+		return "Forge avant d'ouvrir" if not stocked else "Forge encore, ou ouvre la boutique"
 	if stocked:
-		return "Ouvre la boutique, à la porte"
-	return "Descends à la cave chercher du minerai"
+		return "Ouvre la boutique, au comptoir"
+	return "Descends dans la grotte chercher du minerai" if Game.chantier.get("dug", {}) else "Creuse la roche à la pioche, ou descends dans la grotte"
 
 
 const COLD := Color(0.24, 0.10, 0.12)

@@ -113,7 +113,7 @@ func _register() -> void:
 	Shared.on("forge", func(_w: int, a: Dictionary) -> bool:
 		if not _is_craft(a.get("it")):
 			return false
-		crafted.append({"recipe": a.it.recipe, "metal": a.it.metal, "quality": int(a.it.quality)})
+		crafted.append(_craft_of(a.it))
 		crafted = crafted
 		return true)
 	Shared.on("retirer_forge", func(_w: int, a: Dictionary) -> bool: return _host_take_craft(a.get("it")))
@@ -121,7 +121,8 @@ func _register() -> void:
 		var slot := int(a.slot)
 		if slot < 0 or slot >= shelf.size() or shelf[slot] != null or not _host_take_craft(a.get("it")):
 			return false
-		var e := {"recipe": a.it.recipe, "metal": a.it.metal, "quality": int(a.it.quality), "price": maxi(1, int(a.price))}
+		var e := _craft_of(a.it)
+		e.price = maxi(1, int(a.price))
 		Shared.patch("shelf", slot, e)
 		return true)
 	Shared.on("deposer", func(_w: int, a: Dictionary) -> bool:
@@ -130,7 +131,7 @@ func _register() -> void:
 			return false
 		var it: Dictionary = shelf[slot]
 		Shared.patch("shelf", slot, null)
-		crafted.append({"recipe": it.recipe, "metal": it.metal, "quality": it.quality})
+		crafted.append(_craft_of(it))
 		crafted = crafted
 		return true)
 	Shared.on("prix", func(_w: int, a: Dictionary) -> bool:
@@ -167,11 +168,19 @@ static func _is_craft(it: Variant) -> bool:
 	return it is Dictionary and Db.RECIPES.has(it.get("recipe")) and Db.METALS.has(it.get("metal")) and int(it.get("quality", -1)) in range(Db.QUALITIES.size())
 
 
+## Un objet forgé, sans rien d'autre que ce qui le décrit. `gem` seulement s'il est serti.
+static func _craft_of(it: Dictionary) -> Dictionary:
+	var c := {"recipe": it.recipe, "metal": it.metal, "quality": int(it.quality)}
+	if Db.ITEMS.get(it.get("gem", ""), {}).has("gem"):
+		c.gem = it.gem
+	return c
+
+
 func _host_take_craft(it: Variant) -> bool:
 	if not _is_craft(it):
 		return false
 	for i in crafted.size():
-		if crafted[i].recipe == it.recipe and crafted[i].metal == it.metal and crafted[i].quality == int(it.quality):
+		if crafted[i].recipe == it.recipe and crafted[i].metal == it.metal and crafted[i].quality == int(it.quality) and crafted[i].get("gem", "") == it.get("gem", ""):
 			crafted.remove_at(i)
 			crafted = crafted
 			return true

@@ -133,6 +133,17 @@ func _props(l: CaveLayout, data: Dictionary) -> void:
 		ore.setup(o.metal, o.pos, o.normal)
 		ore.add_to_group("filon")
 		add_child(ore)
+	for i in l.nodes.size():
+		var k := "n%d" % i
+		if PlaceState.left(place, k, 1.0) <= 0.0:
+			continue
+		var g := Gisement.new()
+		g.place = place
+		g.key = k
+		g.setup(l.nodes[i])
+		g.add_to_group("filon")
+		_tracked[k] = g
+		add_child(g)
 	# Remontée
 	var up := l.march(l.start + Vector3.UP, Vector3.UP, 12.0)
 	var rope_top: Vector3 = up.pos if up else l.start + Vector3.UP * 5.0

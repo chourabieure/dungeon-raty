@@ -45,6 +45,14 @@ func _ready() -> void:
 	elif id == "os":
 		m = Assets.node("grotte", "os", self)
 		m.scale = Vector3.ONE * 0.6
+	elif Db.ITEMS.get(id, {}).has("gem"):
+		m = Assets.node("gisements", "gemme", self)
+		Assets.tint(m, Db.ITEMS[id].color)
+		m.set_instance_shader_parameter("sheen", 0.4)
+		m.scale = Vector3.ONE * 0.9
+	elif Db.ITEMS.get(id, {}).has("mat") or id in ["sel", "truffe", "miel"]:
+		m = Assets.node("gisements", id, self)
+		m.scale = Vector3.ONE * (0.6 if id == "grand_os" else 0.85)
 	else:
 		m = MeshInstance3D.new()
 		var s := SphereMesh.new()

@@ -64,6 +64,11 @@ func setup(m: String, pos: Vector3, normal: Vector3) -> void:
 		LightBudget.register(l, false)
 
 
+## Niveau de pioche nécessaire.
+func needs() -> int:
+	return Db.METALS[metal].tier
+
+
 func _move_weak() -> void:
 	var a := randf() * TAU
 	var r := randf_range(0.08, 0.24)

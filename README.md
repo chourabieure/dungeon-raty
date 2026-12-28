@@ -1,6 +1,6 @@
 # Dungeon Raty
 
-Un gobelin forgeron, une cave, et beaucoup trop de grotte en dessous. Godot 4.8, vue à la première personne, clavier/souris ou manette.
+Un gobelin forgeron, un camp dans la roche, et beaucoup trop de grotte en dessous. Godot 4.8, vue à la première personne, clavier/souris ou manette.
 
 ```
 git clone https://github.com/chourabieure/dungeon-raty.git
@@ -23,16 +23,25 @@ En commun : l'atelier, la caisse, la réserve, la vitrine, la grotte. À chacun 
 
 Pour essayer seul avec deux fenêtres : `godot --path . -- --joueur=Snik` pour la deuxième, puis rejoindre `127.0.0.1`.
 
+## Agrandir l'atelier
+
+Tout part d'un camp dans une petite caverne. **À la pioche**, on ouvre la roche case par case ; les veines qui affleurent disent où creuser. **R** (ou la touche « objet » de la manette) ouvre le carnet de chantier : plans à bâtir, routes à tracer, déplacer, améliorer, démonter.
+
+- Trois routes mènent à la surface, une seule est ouverte au départ. Un bon sol et des lanternes amènent plus d'aventuriers, plus vite.
+- Les postes transforment les matériaux de la grotte : scierie, taille de pierre, four à briques, métier à tisser, verrerie, sertissage, cuisine.
+- La boutique s'ouvre au comptoir. Chaque étal ajoute deux places.
+
 ## Où est quoi
 
 | Dossier | Contenu |
 |---|---|
 | `src/core` | état et sauvegarde, événements, commandes, réglages, sons |
 | `src/net` | parties à plusieurs : connexion (`net.gd`), état du monde partagé (`shared.gd`) |
-| `src/data/db.gd` | métaux, recettes, créatures, strates, améliorations |
+| `src/data/db.gd` | métaux, recettes, créatures, strates, améliorations, gisements, plans de l'atelier |
 | `src/player`, `src/mobs` | gobelin et créatures |
 | `src/cave` | génération, découpage en chunks, minage, camps |
-| `src/hub`, `src/ui` | forge, boutique, menus, HUD |
+| `src/hub` | atelier : règles du chantier (`chantier.gd`, sans scène), roche, meubles, construction, boutique |
+| `src/ui` | menus, HUD |
 | `src/fx`, `shaders` | effets, budget de lumières, rendu dessiné |
 | `tools/blender` | scripts qui sculptent et cuisent les modèles |
 | `tools/carnet` | dessin des menus et vignettes, lancé par `tools/illustrations.py` vers `assets/ui` |
@@ -47,6 +56,7 @@ tests/net.sh    # deux jeux reliés entre eux : hôte, invité, puis retour de l
 tests/net4.sh   # quatre joueurs sur une connexion lente, avec une coupure
 godot --headless --fixed-fps 60 --path . -s tests/run.gd -- plan     # décors : posés au sol, grotte toujours traversable
 godot --path . -s tests/shot.gd -- scintille 0 /un/dossier 6            # surfaces confondues et objets qui surgissent, strate 0
+godot --headless --path . -s tests/run.gd -- chantier                    # règles de l'atelier
 ```
 
 ## Performances

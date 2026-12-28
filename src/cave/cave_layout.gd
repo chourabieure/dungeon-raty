@@ -32,6 +32,8 @@ var start := Vector3.ZERO
 var exit := Vector3.ZERO
 var camp := Vector3.ZERO
 var ores: Array[Dictionary] = []
+## Gisements de matériaux : {id, pos, normal, r, gem?}. `r` = rayon à laisser libre pour le reste du décor.
+var nodes: Array[Dictionary] = []
 var mobs: Array[Dictionary] = []
 var shafts: Array[Vector3] = []
 var _noise: FastNoiseLite
@@ -310,6 +312,83 @@ func _populate(data: Dictionary) -> void:
 		var ang := rng.randf() * TAU
 		var p: Vector3 = room.floor + Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.5, minf(room.r.x, room.r.z) * 0.6)
 		mobs.append({"id": _pick(data.mobs), "pos": ground(p) + Vector3.UP * 0.1})
+	_gather()
+
+
+## Gisements de matériaux, d'après Db.GISEMENTS. Tirage à part : le reste de la strate ne bouge pas quand la table change.
+func _gather() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([seed_value, stratum, "gisements"])
+	var where := rooms.filter(func(r: Dictionary) -> bool: return r.kind != "camp")
+	var turn := 0
+	for id: String in Db.GISEMENTS:
+		var d: Dictionary = Db.GISEMENTS[id]
+		for i in int(d.strates[stratum]):
+			# De salle en salle : jamais tout le bois au même endroit.
+			turn += 1
+			for attempt in 24:
+				var n := _node_spot(dice, where[(turn + attempt / 8) % where.size()], d)
+				if n.is_empty():
+					continue
+				n.id = id
+				n.r = d.r
+				if d.has("gems"):
+					n.gem = _roll(dice, d.gems[stratum])
+				nodes.append(n)
+				break
+
+
+static func _roll(dice: RandomNumberGenerator, weights: Dictionary) -> String:
+	var sum := 0.0
+	for k: String in weights:
+		sum += weights[k]
+	var x := dice.randf() * sum
+	for k: String in weights:
+		x -= weights[k]
+		if x <= 0.0:
+			return k
+	return weights.keys()[0]
+
+
+## Un endroit crédible : au pied des parois, sur la paroi à portée de pioche, ou au plafond quand il est bas.
+func _node_spot(dice: RandomNumberGenerator, room: Dictionary, d: Dictionary) -> Dictionary:
+	var a := dice.randf() * TAU
+	var dir := Vector3(cos(a), 0, sin(a))
+	var hit: Dictionary
+	match d.on:
+		"mur": hit = march(room.floor + Vector3.UP * dice.randf_range(0.7, 1.5), dir)
+		"sol": hit = march(room.floor + Vector3.UP * 0.7, dir)
+		_: hit = march(room.floor + dir * dice.randf_range(1.0, maxf(1.2, minf(room.r.x, room.r.z) * 0.85)) + Vector3.UP * 0.6, Vector3.UP, 4.0)
+	if hit.is_empty():
+		return {}
+	var p: Vector3 = hit.pos
+	var n: Vector3 = hit.normal
+	match d.on:
+		"sol":
+			p = ground(p - dir * (d.r + dice.randf_range(0.0, 0.7)))
+			n = Vector3.UP
+			if absf(p.y - room.floor.y) > 0.9:
+				return {}
+		"mur":
+			if absf(n.y) > 0.6 or p.y > room.floor.y + 2.0:
+				return {}
+		_:
+			if n.y > -0.5 or p.y - ground(p + Vector3.DOWN * 0.4).y > 3.1:
+				return {}
+	if p.distance_to(room.floor) > maxf(room.r.x, room.r.z) * 1.35 or p.distance_to(start) < 2.6 or p.distance_to(exit) < 2.4 or p.distance_to(camp) < 2.8:
+		return {}
+	for o in ores:
+		if o.pos.distance_to(p) < d.r + 0.9:
+			return {}
+	for o in nodes:
+		if o.pos.distance_to(p) < d.r + o.r + 0.3:
+			return {}
+	if d.on != "plafond":
+		# Les passages restent libres.
+		for q in prims:
+			if q.type == 1 and Geometry3D.get_closest_point_to_segment(p, q.a, q.b).distance_to(p) < 1.0 + d.r:
+				return {}
+	return {"pos": p, "normal": n}
 
 
 func _ore_in(room: Dictionary, metal: String) -> void:
