@@ -4,14 +4,17 @@ extends Node3D
 ##
 ## 1. Génération + maillage + décor sur WorkerThreadPool (le thread principal ne fait que brancher le résultat).
 ## 2. Visibilité par graphe de chunks : on parcourt l'air depuis la caméra, tout ce qui est derrière la roche
-##    est masqué avant même le frustum culling. Dans une grotte, c'est l'essentiel du gain.
-## 3. Collisions seulement à proximité ; budget en µs par image pour l'intégration.
+##    est masqué avant même le frustum culling : roche, semis, mais aussi filons, torches et étais de la scène.
+## 3. Collisions seulement à proximité, préparées sur les threads et branchées une par une, les plus proches d'abord.
+## 4. Budget en µs par image pour tout ce qui se branche sur le thread principal.
 
 signal ready_around
 
 const MAX_JOBS := 4
 const APPLY_BUDGET_US := 2500
 const COLLIDE_RANGE := 2
+## Coins de la boîte qui contient n'importe quel monstre, ombre portée proche comprise.
+const MOB_REACH: Array[Vector3] = [Vector3(-2, -1, -2), Vector3(2, -1, -2), Vector3(-2, -1, 2), Vector3(2, -1, 2), Vector3(-2, 3, -2), Vector3(2, 3, -2), Vector3(-2, 3, 2), Vector3(2, 3, 2)]
 
 class Chunk:
 	var key: Vector3i
@@ -21,8 +24,8 @@ class Chunk:
 	var mesh: MeshInstance3D
 	var decor: Array[MultiMeshInstance3D] = []
 	var body: StaticBody3D
-	var faces: PackedVector3Array
-	var version := 0
+	## Forme de collision prête à brancher ; null = rien de solide dans ce chunk.
+	var shape: ConcavePolygonShape3D
 
 class Job:
 	var key: Vector3i
@@ -30,7 +33,7 @@ class Job:
 	var density: PackedFloat32Array
 	var conn: PackedByteArray
 	var mesh: ArrayMesh
-	var faces: PackedVector3Array
+	var shape: ConcavePolygonShape3D
 	var decor := {}
 	var gen_us := 0
 
@@ -42,6 +45,8 @@ var flow := FlowField.new()
 var stats := {"visible": 0, "loaded": 0, "gen_us": 0, "jobs": 0, "applied": 0}
 
 var _digs := {}
+## Chunks de roche pleine ouverts par le joueur. Gardés ici : `layout` est lu par les threads, on n'y écrit jamais.
+var _opened := {}
 var _versions := {}
 var _pending := {}
 var _tasks := {}
@@ -57,11 +62,17 @@ var _flow_task := -1
 var _flow_next: FlowField
 var _flow_cd := 0.0
 var _flow_cell := Vector3i(9999, 0, 0)
+## Chunks à portée qui attendent leur corps physique.
+var _bodies: Array[Vector3i] = []
+## Accessoires fixes de la scène : [noeud, premier chunk touché, dernier chunk touché].
+var _props: Array[Array] = []
+var _props_found := false
 
 
 func setup(index: int, seed_value: int) -> void:
 	layout = CaveLayout.new(index, seed_value)
 	focus = layout.start
+	add_to_group("grotte_monde")
 	material = CaveDecor.rock_material(index)
 	CaveDecor.prepare(index)
 	_read_settings()
@@ -85,22 +96,25 @@ func _process(delta: float) -> void:
 	if layout == null:
 		return
 	var c := CaveLayout.chunk_of(focus)
+	var t := Time.get_ticks_usec()
 	if c != _focus_chunk:
 		_focus_chunk = c
 		_vis_dirty = true
 		_restream()
 	_pump_jobs()
-	_apply_done()
+	_apply_done(t)
+	_attach_bodies(t)
 	if _vis_dirty:
 		_vis_dirty = false
 		_update_visibility()
+	_cull_mobs()
 	_update_flow(delta)
 
 
 func _restream() -> void:
 	_queue.clear()
 	var vy := mini(_view, 3)
-	for k: Vector3i in layout.by_chunk:
+	for k: Vector3i in layout.by_chunk.keys() + _opened.keys():
 		var d := k - _focus_chunk
 		if absi(d.x) <= _view and absi(d.z) <= _view and absi(d.y) <= vy and not chunks.has(k) and not _pending.has(k):
 			_queue.append(k)
@@ -151,7 +165,8 @@ func _work(job: Job, digs: Array) -> void:
 		arr[Mesh.ARRAY_INDEX] = m.indices
 		job.mesh = ArrayMesh.new()
 		job.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		job.faces = m.faces
+		job.shape = ConcavePolygonShape3D.new()
+		job.shape.set_faces(m.faces)
 		job.decor = CaveDecor.scatter(layout, job.key, m, _decor_scale, digs)
 	job.gen_us = Time.get_ticks_usec() - t
 	_mutex.lock()
@@ -159,8 +174,7 @@ func _work(job: Job, digs: Array) -> void:
 	_mutex.unlock()
 
 
-func _apply_done() -> void:
-	var t := Time.get_ticks_usec()
+func _apply_done(t: int) -> void:
 	while Time.get_ticks_usec() - t < APPLY_BUDGET_US:
 		_mutex.lock()
 		var job: Job = _done.pop_front() if not _done.is_empty() else null
@@ -175,6 +189,7 @@ func _apply_done() -> void:
 		_apply(job)
 	if not _announced and _queue.is_empty() and _pending.is_empty():
 		_announced = true
+		_vis_dirty = true
 		ready_around.emit()
 
 
@@ -194,8 +209,7 @@ func _apply(job: Job) -> void:
 		chunks[job.key] = ch
 	ch.density = job.density
 	ch.conn = job.conn
-	ch.faces = job.faces
-	ch.version += 1
+	ch.shape = job.shape
 	ch.mesh.mesh = job.mesh
 	for d in ch.decor:
 		d.queue_free()
@@ -215,52 +229,142 @@ func _apply(job: Job) -> void:
 
 
 func _update_collision(ch: Chunk, rebuild := false) -> void:
-	var d := ch.key - _focus_chunk
-	var near := maxi(absi(d.x), maxi(absi(d.y), absi(d.z))) <= COLLIDE_RANGE and not ch.faces.is_empty()
-	if ch.body and (rebuild or not near):
+	var near := _collides(ch.key) and ch.shape != null
+	if rebuild and ch.body and near:
+		# Creusé sous les pieds du joueur : remplacement immédiat, jamais une image sans sol.
+		_body(ch)
+	elif ch.body and not near:
 		ch.body.queue_free()
 		ch.body = null
-	if near and ch.body == null:
-		var shape := ConcavePolygonShape3D.new()
-		shape.set_faces(ch.faces)
-		var col := CollisionShape3D.new()
-		col.shape = shape
-		ch.body = StaticBody3D.new()
-		ch.body.collision_layer = 1
-		ch.body.collision_mask = 0
-		ch.body.add_to_group("roche")
-		ch.body.add_child(col)
-		ch.node.add_child(ch.body)
+	elif near and ch.body == null and not _bodies.has(ch.key):
+		_bodies.append(ch.key)
+
+
+func _collides(k: Vector3i) -> bool:
+	var d := k - _focus_chunk
+	return maxi(absi(d.x), maxi(absi(d.y), absi(d.z))) <= COLLIDE_RANGE
+
+
+## Un corps par image, davantage autour du joueur : franchir une frontière de chunk ne fait plus d'à-coup.
+func _attach_bodies(t: int) -> void:
+	if _bodies.is_empty():
+		return
+	var f := _focus_chunk
+	_bodies.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return (a - f).length_squared() > (b - f).length_squared())
+	while not _bodies.is_empty():
+		var k: Vector3i = _bodies.pop_back()
+		var ch: Chunk = chunks.get(k)
+		if ch and ch.body == null and ch.shape and _collides(k):
+			_body(ch)
+			# Le voisinage immédiat est urgent ; plus loin, un seul par image suffit largement.
+			if (k - f).length_squared() > 3 or Time.get_ticks_usec() - t > APPLY_BUDGET_US:
+				break
+
+
+func _body(ch: Chunk) -> void:
+	if ch.body:
+		ch.body.queue_free()
+	var col := CollisionShape3D.new()
+	col.shape = ch.shape
+	ch.body = StaticBody3D.new()
+	ch.body.collision_layer = 1
+	ch.body.collision_mask = 0
+	ch.body.add_to_group("roche")
+	ch.body.add_child(col)
+	ch.node.add_child(ch.body)
 
 
 ## Parcours du graphe des chunks depuis la caméra, sans jamais revenir en arrière.
+## Un chunk peut être atteint par plusieurs faces : chacune ouvre d'autres sorties, donc on marque le couple chunk + face.
 func _update_visibility() -> void:
-	var seen := {_focus_chunk: true}
-	var queue: Array = [[_focus_chunk, -1, 0]]
+	var seen := {_focus_chunk: 63}
+	var keys: Array[Vector3i] = [_focus_chunk]
+	var from := PackedInt32Array([-1])
+	var ban := PackedInt32Array([0])
 	var head := 0
-	while head < queue.size():
-		var e: Array = queue[head]
-		head += 1
-		var k: Vector3i = e[0]
+	while head < keys.size():
+		var k := keys[head]
 		var ch: Chunk = chunks.get(k)
+		var face := from[head]
+		var banned := ban[head]
+		head += 1
 		if ch == null:
 			continue
-		var exits := 63 if e[1] < 0 else int(ch.conn[e[1]])
+		var exits := (63 if face < 0 else int(ch.conn[face])) & ~banned
+		if exits == 0:
+			continue
 		for f in 6:
-			if exits & (1 << f) == 0 or e[2] & (1 << (f ^ 1)):
+			if exits & (1 << f) == 0:
 				continue
 			var n := k + ChunkMesher.DIRS[f]
-			if not seen.has(n):
-				seen[n] = true
-				queue.append([n, f ^ 1, e[2] | (1 << f)])
+			var bit := 1 << (f ^ 1)
+			var had: int = seen.get(n, 0)
+			if had & bit == 0:
+				seen[n] = had | bit
+				keys.append(n)
+				from.append(f ^ 1)
+				ban.append(banned | bit)
 	var shown := 0
 	for k: Vector3i in chunks:
+		var ch: Chunk = chunks[k]
 		var v := seen.has(k)
-		chunks[k].node.visible = v
-		if v and chunks[k].mesh.mesh:
+		if ch.node.visible != v:
+			ch.node.visible = v
+		if v and ch.mesh.mesh:
 			shown += 1
 	stats.visible = shown
 	stats.loaded = chunks.size()
+	_cull_props(seen)
+
+
+## Les accessoires posés par la scène (filons, torches, étais, champignons lumineux) suivent la visibilité des chunks qu'ils touchent.
+func _find_props() -> void:
+	_props_found = true
+	for n: Node in get_parent().get_children():
+		if not n is Node3D or n is CaveWorld or not (n is MeshInstance3D or n.is_in_group("filon")):
+			continue
+		var box := AABB()
+		var parts: Array[Node] = n.find_children("*", "VisualInstance3D", true, false)
+		if n is VisualInstance3D:
+			parts.append(n)
+		for p: VisualInstance3D in parts:
+			var b := p.global_transform * p.get_aabb()
+			box = b if box.size == Vector3.ZERO else box.merge(b)
+		box = box.grow(0.3)
+		_props.append([n, CaveLayout.chunk_of(box.position), CaveLayout.chunk_of(box.end)])
+
+
+func _cull_props(seen: Dictionary) -> void:
+	if not _announced:
+		return
+	if not _props_found:
+		_find_props()
+	for i in range(_props.size() - 1, -1, -1):
+		var e := _props[i]
+		if not is_instance_valid(e[0]):
+			_props.remove_at(i)
+			continue
+		var lo: Vector3i = e[1]
+		var hi: Vector3i = e[2]
+		var v := false
+		for z in range(lo.z, hi.z + 1):
+			for y in range(lo.y, hi.y + 1):
+				for x in range(lo.x, hi.x + 1):
+					v = v or seen.has(Vector3i(x, y, z))
+		(e[0] as Node3D).visible = v
+
+
+## Un monstre éveillé derrière la roche continue de vivre, mais n'est plus dessiné. Il réapparaît dès qu'il touche un chunk visible.
+func _cull_mobs() -> void:
+	if not _announced:
+		return
+	for m: Node3D in get_tree().get_nodes_in_group("monstre_actif"):
+		var p := m.global_position
+		var v := false
+		for o: Vector3 in MOB_REACH:
+			v = v or is_seen(p + o)
+		if m.visible != v:
+			m.visible = v
 
 
 func is_seen(p: Vector3) -> bool:
@@ -270,7 +374,7 @@ func is_seen(p: Vector3) -> bool:
 
 func is_loaded(p: Vector3) -> bool:
 	var ch: Chunk = chunks.get(CaveLayout.chunk_of(p))
-	return ch != null and (ch.body != null or ch.faces.is_empty())
+	return ch != null and (ch.body != null or ch.shape == null)
 
 
 ## Creuse une sphère. Seuls les chunks touchés sont recalculés.
@@ -286,7 +390,7 @@ func dig(p: Vector3, r: float) -> void:
 				_digs[k].append(Vector4(p.x, p.y, p.z, r))
 				_versions[k] = _versions.get(k, 0) + 1
 				if not layout.by_chunk.has(k):
-					layout.by_chunk[k] = PackedInt32Array()
+					_opened[k] = true
 				if _tasks.has(k) or _pending.has(k):
 					continue
 				_start(k, true)
