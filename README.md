@@ -45,6 +45,8 @@ godot --headless --fixed-fps 60 --path . -s tests/run.gd -- loop
 godot --headless --fixed-fps 60 --path . -s tests/run.gd -- menus
 tests/net.sh    # deux jeux reliés entre eux : hôte, invité, puis retour de l'invité
 tests/net4.sh   # quatre joueurs sur une connexion lente, avec une coupure
+godot --headless --fixed-fps 60 --path . -s tests/run.gd -- plan     # décors : posés au sol, grotte toujours traversable
+godot --path . -s tests/shot.gd -- scintille 0 /un/dossier 6            # surfaces confondues et objets qui surgissent, strate 0
 ```
 
 ## Performances

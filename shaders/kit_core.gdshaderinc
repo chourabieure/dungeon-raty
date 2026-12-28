@@ -28,6 +28,8 @@ void vertex() {
 void fragment() {
 	vec3 orm = texture(tex_orm, UV).rgb;
 	vec3 a = texture(tex_a, UV).rgb;
+	// Couleur d'instance des semis (MultiMesh). Blanc partout ailleurs.
+	a *= COLOR.rgb;
 	a = mix(a, a * tint.rgb * 1.25, tint.a * orm.b);
 	ALBEDO = a;
 	ROUGHNESS = mix(1.0, orm.g, step(0.4, orm.b) + step(orm.g, 0.32));

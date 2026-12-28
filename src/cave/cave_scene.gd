@@ -180,8 +180,6 @@ func _props(l: CaveLayout, data: Dictionary) -> void:
 		if r.kind == "start" or (r.kind == "salle" and n % 2 == 0):
 			_torch(l, r)
 		n += 1
-		if r.from >= 0 and r.id % 2 == 1:
-			_strut(l, l.rooms[r.from].floor, r.floor)
 		if r.kind != "start" and r.kind != "camp":
 			_glow_light(l, r, data)
 
@@ -201,17 +199,6 @@ func _torch(l: CaveLayout, r: Dictionary) -> void:
 		f.position = tip - Vector3.UP * 0.04
 		add_child(f)
 		Flicker.make(self, tip + Vector3.UP * 0.12 + out * 0.1, Color(1.0, 0.76, 0.50), 1.5, 7.5, 1.0)
-		return
-
-
-func _strut(l: CaveLayout, a: Vector3, b: Vector3) -> void:
-	var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
-	for t: float in [0.42, 0.58, 0.5]:
-		var c := a.lerp(b, t)
-		if l.sample(c + Vector3.UP * 0.9) > -0.4:
-			continue
-		var g := l.ground(c)
-		Assets.node("grotte", "etai", self, g, atan2(dir.x, dir.z)).scale = Vector3.ONE * 0.95
 		return
 
 

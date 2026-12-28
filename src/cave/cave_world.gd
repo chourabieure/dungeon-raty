@@ -170,9 +170,13 @@ func _work(job: Job, digs: Array) -> void:
 		arr[Mesh.ARRAY_INDEX] = m.indices
 		job.mesh = ArrayMesh.new()
 		job.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	# Les gros accessoires se fondent dans la collision de la roche : aucun corps physique de plus.
+	var faces: PackedVector3Array = m.faces
+	faces.append_array(CaveDecor.solids(layout, job.key, digs))
+	if not faces.is_empty():
 		job.shape = ConcavePolygonShape3D.new()
-		job.shape.set_faces(m.faces)
-		job.decor = CaveDecor.scatter(layout, job.key, m, _decor_scale, digs)
+		job.shape.set_faces(faces)
+	job.decor = CaveDecor.scatter(layout, job.key, m, _decor_scale, digs)
 	job.gen_us = Time.get_ticks_usec() - t
 	_mutex.lock()
 	_done.append(job)
@@ -223,8 +227,9 @@ func _apply(job: Job) -> void:
 	for mesh: Mesh in job.decor:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = job.decor[mesh]
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.visibility_range_end = 26.0
+		var big := CaveDecor.is_big(mesh)
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = CaveDecor.reach(mesh)
 		mmi.visibility_range_end_margin = 3.0
 		ch.node.add_child(mmi)
 		ch.decor.append(mmi)

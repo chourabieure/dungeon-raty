@@ -191,7 +191,7 @@ def diffuse_material():
     return m
 
 
-def bake_part(name, data, tris, px, cage=0.02):
+def bake_part(name, data, tris, px, cage=0.02, seul=False):
     """Bake high -> low. Renvoie (objet low, images {a, m, n, o} en tableaux)."""
     sc = bpy.context.scene; P, F, C, M = data
     hi = add_mesh(name + "_hi", P, F)
@@ -217,6 +217,8 @@ def bake_part(name, data, tris, px, cage=0.02):
     for key, typ, spp in (("a", "EMIT", 8), ("m", "EMIT", 1), ("n", "NORMAL", 4), ("o", "AO", 48)):
         hi.data.materials.clear(); hi.data.materials.append(mats[key]); sc.cycles.samples = spp
         sc.world.light_settings.distance = size * 0.5
+        # seul : le low poly, posé sur le même volume, ne doit pas faire d'ombre au high poly.
+        if seul: lo.visible_diffuse = lo.visible_glossy = lo.visible_shadow = lo.visible_transmission = False
         bpy.ops.object.bake(type=typ)
         buf = np.empty(px * px * 4, dtype=np.float32); img.pixels.foreach_get(buf); out[key] = buf.reshape(px, px, 4)[..., :3].copy()
     bpy.data.objects.remove(hi, do_unlink=True); lo.select_set(False); bpy.data.images.remove(img)
@@ -246,7 +248,7 @@ def build_kit(kit, parts, atlas=2048):
         if y + px > atlas: raise SystemExit(f"atlas {kit} plein à {name}")
         shelf = max(shelf, px)
         data = sc.mesh(o.get("res", 110), o.get("rough", 0), o.get("freq", 6), o.get("facet", 0), o.get("seed", 0))
-        lo, im = bake_part(name, data, o.get("tris", 500), px)
+        lo, im = bake_part(name, data, o.get("tris", 500), px, seul=o.get("seul", False))
         ao = np.clip(im["o"][..., :1] * 1.05, 0, 1); sl = (slice(y, y + px), slice(x, x + px))
         # L'occlusion devient un aplat d'ombre violette à bord net.
         aob = gaussian_filter(ao[..., 0], px / 110)[..., None]; om = np.clip((aob - .42) / .07, 0, 1)

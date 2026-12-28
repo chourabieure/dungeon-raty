@@ -70,8 +70,8 @@ STYLES = {
     "humide": dict(mur=((.37, .33, .37), (.49, .44, .43), (.61, .56, .50), (.72, .67, .57)), sol=((.36, .29, .28), (.48, .39, .33), (.59, .49, .39), (.68, .58, .45)), dep=(.50, .54, .33), q=.34, veine=0),
     "mousse": dict(mur=((.31, .32, .31), (.42, .43, .37), (.54, .54, .42), (.66, .65, .48)), sol=((.31, .31, .24), (.42, .42, .28), (.54, .53, .33), (.65, .62, .40)), dep=(.47, .50, .29), q=.50, veine=0),
     "os": dict(mur=((.44, .36, .36), (.58, .48, .42), (.71, .61, .49), (.81, .72, .57)), sol=((.43, .35, .32), (.57, .47, .38), (.69, .59, .46), (.79, .70, .54)), dep=(.86, .79, .65), q=.26, veine=0),
-    "cristal": dict(mur=((.31, .31, .42), (.42, .43, .54), (.55, .57, .66), (.69, .71, .76)), sol=((.32, .32, .42), (.43, .44, .53), (.55, .57, .64), (.67, .69, .73)), dep=(.76, .82, .86), q=.24, veine=.5),
-    "braise": dict(mur=((.25, .18, .22), (.37, .26, .27), (.49, .35, .32), (.60, .44, .37)), sol=((.24, .18, .21), (.35, .25, .25), (.46, .33, .30), (.57, .42, .35)), dep=(.67, .47, .33), q=.24, veine=.9),
+    "cristal": dict(mur=((.31, .31, .42), (.42, .43, .54), (.55, .57, .66), (.69, .71, .76)), sol=((.32, .32, .42), (.43, .44, .53), (.55, .57, .64), (.67, .69, .73)), dep=(.76, .82, .86), q=.24, veine=.5, rare=.24),
+    "braise": dict(mur=((.25, .18, .22), (.37, .26, .27), (.49, .35, .32), (.60, .44, .37)), sol=((.24, .18, .21), (.35, .25, .25), (.46, .33, .30), (.57, .42, .35)), dep=(.67, .47, .33), q=.24, veine=.9, rare=.28),
 }
 ENCRE = np.array((.17, .11, .11), np.float32)
 
@@ -120,7 +120,8 @@ def compose(name, st, F, part):
     # Mousse : taches rondes cernées, bord festonné.
     m = mask * .8 + .30 * (blur(fine, 2) - .5); bordm = 1 - st["q"] * .85; dep = step(bordm, bordm + .02, m); liser = np.exp(-((m - bordm) / .012) ** 2)
     col = mix(col, L(st["dep"]) * (1 + .16 * step(.05, .07, m - bordm)[..., None]), dep * .92); ink = ink * (1 - .75 * dep) + .30 * liser
-    v = st["veine"] * trait(vein, .034, .5 + vie) * step(.35, .5, mask) * (.6 if part == "sol" else 1)
+    # rare : les veines se cantonnent à quelques zones, sinon elles couvrent la roche et noient les objets.
+    r = st.get("rare", 0); v = st["veine"] * trait(vein, .034 - .05 * r, .5 + vie) * step(.35 + r, .5 + r, mask) * (.6 if part == "sol" else 1)
     ecrire(f"{ROOT}/assets/textures/{name}_{part}", col, h, ink * (1 - v), v)
 
 

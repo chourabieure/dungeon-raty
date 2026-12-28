@@ -96,4 +96,6 @@ for x in (-1.05, 1.05): s.box((x, 1.1, 0), (.11, 1.15, .11), BOIS, "bois", r=.02
 s.box((0, 2.25, 0), (1.35, .12, .13), BD, "bois", r=.02).limb((-1.0, 1.75, 0), (-.55, 2.18, 0), .06, .06, BD, "bois", k=0).limb((1.0, 1.75, 0), (.55, 2.18, 0), .06, .06, BD, "bois", k=0)
 P["etai"] = (s, dict(tris=340, px=256, res=150))
 
-if __name__ == "__main__": build_kit("grotte", P, 2048)
+if __name__ == "__main__":
+    for _, o in P.values(): o.setdefault("seul", True)
+    build_kit("grotte", P, 2048)
