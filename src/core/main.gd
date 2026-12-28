@@ -246,6 +246,9 @@ func _on_roster() -> void:
 
 
 func _process(_d: float) -> void:
+	# Partie ouverte aux amis depuis le menu pause : le temps reprend.
+	if Net.active() and get_tree().paused:
+		get_tree().paused = false
 	if not menus.is_empty() and menus[-1].has_meta("lan") and menus[-1].get_meta("lan") != Net.lan.size():
 		_stale = true
 	if _stale:

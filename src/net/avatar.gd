@@ -65,12 +65,8 @@ func _ready() -> void:
 	_part("tete", "raty_tete", Vector3(0, 0.72, -0.01))
 	_part("oreille_d", "raty_oreille", Vector3(0.150, 0.150, 0.01), "tete")
 	_part("oreille_g", "raty_oreille", Vector3(-0.150, 0.150, 0.01), "tete").scale.x = -1.0
-	for k: String in ["oreille_g", "bras_g"]:
-		if _parts.has(k):
-			_parts[k].material_override = Assets.material("raty", "kit_double")
 	_part("bras_d", "raty_bras", Vector3(0.165, 0.60, 0.0))
 	_part("bras_g", "raty_bras", Vector3(-0.165, 0.60, 0.0)).scale.x = -1.0
-	_parts["bras_g"].material_override = Assets.material("raty", "kit_double")
 	for t: String in ["pioche", "arme", "marteau"]:
 		var m := Assets.node("gobelin", t, _parts["bras_d"], Vector3(0.0, -0.345, -0.03))
 		m.rotation = Vector3(-1.5, 0, 0)

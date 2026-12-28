@@ -47,7 +47,16 @@ func run(tree: SceneTree, a: Array) -> void:
 	var camp: Node = load("res://src/cave/camp.gd").new()
 	# nom -> [menu, arguments, onglet, sélection]
 	var views := {"oeuvres": ["sac", s, 1, 7], "reserve": ["sac", s, 0, 1], "bestiaire": ["sac", s, 2, 0], "inconnu": ["sac", s, 1, 21], "cuisine": ["sac", s, 3, 0], "forge": ["recettes", s, 1, 2], "marchand": ["marchand", s, 0, 1], "etabli": ["ameliorations", s, 0, 0],
-		"vitrine": ["vitrine", {"slot": 1, "scene": m.scene}, 0, 0], "prix": ["vitrine", {"slot": 0, "scene": m.scene}, 0, 0], "descente": ["descente", s, 0, 1], "camp": ["camp", {"camp": camp, "player": m.scene.player}, 0, 1], "pause": ["pause", {"cave": true}, 0, 1], "reglages": ["reglages", {}, 0, 1], "page": ["sac", s, 0, 0]}
+		"vitrine": ["vitrine", {"slot": 1, "scene": m.scene}, 0, 0], "prix": ["vitrine", {"slot": 0, "scene": m.scene}, 0, 0], "descente": ["descente", s, 0, 1], "camp": ["camp", {"camp": camp, "player": m.scene.player}, 0, 1], "pause": ["pause", {"cave": true}, 0, 1], "reglages": ["reglages", {}, 0, 1], "page": ["sac", s, 0, 0],
+		"coffre": ["coffre", {}, 0, 0], "plusieurs": ["plusieurs", {}, 0, 2], "inviter": ["inviter", {}, 0, 0]}
+	if want.is_empty() or "coffre" in want:
+		G.chest = {"potion": 1, "mithril": 3, "epee/argent/4": 1, "ragout": 2}
+	if "inviter" in want or "plusieurs" in want:
+		var N: Node = tree.root.get_node("Net")
+		N.nick = "Raty"; N.last_address = "192.168.1.20"; N.lan = {"192.168.1.42": {"nom": "La forge de Snik, jour 12", "joueurs": 2, "t": 1 << 40}}
+	if "inviter" in want:
+		var N: Node = tree.root.get_node("Net")
+		N.host(); N.players[1].nom = "Raty"; N.players[7] = {"nom": "Snik", "couleur": 1, "lieu": "grotte:1", "pret": false}; G.world_name = "La forge de Raty"
 	for n: String in views:
 		if not want.is_empty() and n not in want:
 			continue
