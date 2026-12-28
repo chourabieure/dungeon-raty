@@ -22,12 +22,14 @@ Qualité au lancement : `godot --path . -- --quality=N` (0 Patate, 1 Moyen, 2 Ha
 | `src/hub`, `src/ui` | forge, boutique, menus, HUD |
 | `src/fx`, `shaders` | effets, budget de lumières, rendu dessiné |
 | `tools/blender` | scripts qui sculptent et cuisent les modèles |
+| `tools/carnet` | dessin des menus et vignettes, lancé par `tools/illustrations.py` vers `assets/ui` |
 
 ## Tests
 
 ```
 godot --headless --path . -s tests/check.gd
 godot --headless --fixed-fps 60 --path . -s tests/run.gd -- loop
+godot --headless --fixed-fps 60 --path . -s tests/run.gd -- menus
 ```
 
 ## Performances

@@ -1,28 +1,40 @@
 class_name ListMenu
 extends Control
-## Menu générique clavier/souris/manette : titre, onglets, lignes, panneau de détail.
-## `build` est un Callable(tab:int) -> {title, subtitle, rows, footer}. Une ligne :
-##   {text, right?, color?, desc?, off?, act?: Callable, adjust?: Callable(int), keep?: bool}
+## Socle de tous les menus : contenu, sélection, clavier / souris / manette. Le dessin est dans BookMenu et TitleMenu.
+## `build` est un Callable(tab:int) -> {title, subtitle, rows, layout, cols, count, fiche}. Une ligne :
+##   {text, right?, color?, desc?, off?, why?, act?: Callable, adjust?: Callable(int), confirm?: String,
+##    icon?, known?, n?, tag?, pips?, gauge?, fiche?}. `fiche` est décrite dans fiche.gd.
 ## act() renvoie "close" pour fermer ; sinon le menu se reconstruit.
 
 signal closed
 
+const BASE := Vector2(1600, 900)
+const REPEAT_FIRST := 0.34
+const REPEAT := 0.085
+
 var build: Callable
+## Chaînes, ou dictionnaires {text, icon?, color?}.
 var tabs: Array = []
 var tab := 0
 var closable := true
-var width := 620.0
+## Action de jeu qui referme aussi ce menu (la touche du sac referme le sac).
+var toggle := ""
 
-var _title: Label
-var _sub: Label
-var _tabs: HBoxContainer
-var _list: VBoxContainer
-var _desc: Label
-var _foot: Label
-var _money: Label
 var _rows: Array = []
+var _data := {}
 var _focus := 0
-var _panel: PanelContainer
+var _page := 0
+var _time := 0.0
+## Depuis le dernier changement de sélection, d'onglet et de validation refusée : pilotent les animations.
+var _since := 0.0
+var _press := 9.0
+var _deny := 9.0
+var _sure := -1
+var _closing := false
+var _dir := Vector2i.ZERO
+var _hold := 0.0
+## Une direction déjà tenue à l'ouverture (on marchait) ne compte pas.
+var _armed := false
 
 
 func _ready() -> void:
@@ -30,170 +42,260 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	process_mode = PROCESS_MODE_ALWAYS
-	var c := CenterContainer.new()
-	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	c.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(c)
-	_panel = PanelContainer.new()
-	_panel.custom_minimum_size.x = width
-	c.add_child(_panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_panel.add_child(v)
-	var h := HBoxContainer.new()
-	v.add_child(h)
-	_title = UiTheme.label("", 42, UiTheme.RUST, UiTheme.title_font)
-	_title.size_flags_horizontal = SIZE_EXPAND_FILL
-	h.add_child(_title)
-	_money = UiTheme.label("", 26, UiTheme.RUST, UiTheme.bold_font)
-	h.add_child(_money)
-	_sub = UiTheme.label("", 20, UiTheme.DIM)
-	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(_sub)
-	_tabs = HBoxContainer.new()
-	_tabs.add_theme_constant_override("separation", 22)
-	v.add_child(_tabs)
-	var sc := ScrollContainer.new()
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.follow_focus = true
-	sc.custom_minimum_size.y = 40
-	v.add_child(sc)
-	_list = VBoxContainer.new()
-	_list.size_flags_horizontal = SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 6)
-	sc.add_child(_list)
-	_list.minimum_size_changed.connect(func() -> void: sc.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, 470.0))
-	_desc = UiTheme.label("", 20, UiTheme.INK)
-	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_desc.custom_minimum_size.y = 56
-	v.add_child(_desc)
-	_foot = UiTheme.label("", 17, UiTheme.DIM)
-	v.add_child(_foot)
-	Events.device_changed.connect(func(_p: bool) -> void: _footer())
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	refresh()
-	_panel.modulate.a = 0.0
-	_panel.pivot_offset = Vector2(width * 0.5, 200)
-	_panel.scale = Vector2.ONE * 0.96
-	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_panel, "modulate:a", 1.0, 0.12)
-	tw.tween_property(_panel, "scale", Vector2.ONE, 0.18)
 
 
 func refresh() -> void:
-	var d: Dictionary = build.call(tab)
-	_title.text = d.get("title", "")
-	_sub.text = d.get("subtitle", "")
-	_sub.visible = _sub.text != ""
-	_money.text = "%d or" % Game.money if d.get("money", true) else ""
-	for c in _tabs.get_children():
-		c.queue_free()
-	_tabs.visible = tabs.size() > 1
-	for i in tabs.size():
-		var b := UiTheme.label(tabs[i], 22, UiTheme.RUST if i == tab else UiTheme.DIM, UiTheme.bold_font)
-		b.mouse_filter = MOUSE_FILTER_STOP
-		b.gui_input.connect(func(e: InputEvent) -> void:
-			if e is InputEventMouseButton and e.pressed:
-				_switch(i))
-		_tabs.add_child(b)
-	for c in _list.get_children():
-		_list.remove_child(c)
-		c.queue_free()
-	_rows = d.rows
-	for i in _rows.size():
-		_list.add_child(_make_row(_rows[i], i))
-	_desc.text = ""
-	_footer()
-	if not _rows.is_empty():
-		_focus = clampi(_focus, 0, _rows.size() - 1)
-		_list.get_child(_focus).grab_focus.call_deferred()
+	_data = build.call(tab)
+	_rows = _data.rows
+	_focus = clampi(_focus, 0, maxi(0, _rows.size() - 1))
+	_page = _focus / per_page()
+	queue_redraw()
 
 
-func _make_row(r: Dictionary, i: int) -> Button:
-	var b := Button.new()
-	b.custom_minimum_size.y = 46
-	b.focus_mode = FOCUS_ALL
-	var h := HBoxContainer.new()
-	h.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	h.offset_left = 14
-	h.offset_right = -14
-	h.mouse_filter = MOUSE_FILTER_IGNORE
-	b.add_child(h)
-	var off: bool = r.get("off", false)
-	var l := UiTheme.label(r.text, 22, UiTheme.DIM if off else UiTheme.on_paper(r.get("color", UiTheme.INK)))
-	l.size_flags_horizontal = SIZE_EXPAND_FILL
-	l.size_flags_vertical = SIZE_SHRINK_CENTER
-	l.clip_text = true
-	h.add_child(l)
-	if r.has("right"):
-		var k := UiTheme.label(("‹ %s ›" if r.has("adjust") else "%s") % r.right, 21, UiTheme.DIM if off else UiTheme.on_paper(r.get("rcolor", UiTheme.RUST)), UiTheme.bold_font)
-		k.size_flags_vertical = SIZE_SHRINK_CENTER
-		h.add_child(k)
-	b.focus_entered.connect(func() -> void:
-		if _focus != i:
-			Sfx.ui("clic", -16.0)
-		_focus = i
-		_desc.text = r.get("desc", ""))
-	b.mouse_entered.connect(b.grab_focus)
-	b.pressed.connect(func() -> void: _activate(r))
-	return b
+func cols() -> int:
+	return maxi(1, _data.get("cols", 1))
+
+
+## Nombre de lignes par page de carnet.
+func per_page() -> int:
+	return 999
+
+
+func pages() -> int:
+	return maxi(1, ceili(_rows.size() / float(per_page())))
+
+
+func row() -> Dictionary:
+	return _rows[_focus] if _focus < _rows.size() else {}
+
+
+func origin() -> Vector2:
+	return ((size - BASE) * 0.5).round()
+
+
+func select(i: int) -> void:
+	i = clampi(i, 0, maxi(0, _rows.size() - 1))
+	if i == _focus:
+		return
+	_focus = i
+	_since = 0.0
+	_sure = -1
+	Sfx.ui("clic", -16.0)
+	var p := i / per_page()
+	if p != _page:
+		_turned(p - _page)
+		_page = p
+
+
+## Crochet pour l'animation de page.
+func _turned(_way: int) -> void:
+	pass
 
 
 func _activate(r: Dictionary) -> void:
-	if r.get("off", false) or not r.has("act"):
-		if r.has("adjust"):
-			_adjust(r, 1)
-			return
+	if r.is_empty():
+		return
+	if r.get("off", false):
+		_deny = 0.0
 		Sfx.ui("tinte", -16.0, 0.6)
 		return
+	if not r.has("act"):
+		if r.has("adjust"):
+			_adjust(r, 1)
+		return
+	if r.has("confirm") and _sure != _focus:
+		_sure = _focus
+		Sfx.ui("tinte", -14.0, 0.8)
+		return
+	_sure = -1
+	_press = 0.0
 	Sfx.ui("clic", -6.0)
 	var res: Variant = r.act.call()
 	if res is String and res == "close":
 		close()
-	elif is_inside_tree() and not is_queued_for_deletion():
+	elif is_inside_tree() and not _closing:
 		refresh()
 
 
 func _adjust(r: Dictionary, dir: int) -> void:
 	r.adjust.call(dir)
+	_press = 0.0
 	Sfx.ui("clic", -12.0)
 	refresh()
 
 
-func _footer() -> void:
-	var p := Controls.pad
-	var s := "%s Valider" % ("A" if p else "Entrée")
-	if closable:
-		s += "     %s Fermer" % ("B" if p else "Échap")
-	if tabs.size() > 1:
-		s += "     %s Onglets" % ("LB / RB" if p else "Page↑ / Page↓")
-	if _rows.any(func(r: Dictionary) -> bool: return r.has("adjust")):
-		s += "     ◄ ► Régler"
-	_foot.text = s
-
-
 func _switch(i: int) -> void:
-	tab = posmod(i, tabs.size())
+	i = posmod(i, tabs.size())
+	if i == tab:
+		return
+	var way := 1 if i > tab else -1
+	tab = i
 	_focus = 0
-	Sfx.ui("clic", -8.0)
+	_page = 0
+	_since = 0.0
+	_sure = -1
 	refresh()
+	_turned(way)
 
 
 func close() -> void:
+	if _closing:
+		return
+	_closing = true
+	set_process_input(false)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	_leave()
 	closed.emit()
-	queue_free()
+
+
+## Disparition. Le jeu a déjà repris la main.
+func _leave() -> void:
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 0.0, 0.12)
+	tw.tween_callback(queue_free)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_since += delta
+	_press += delta
+	_deny += delta
+	if _closing or not visible:
+		return
+	_navigate(delta)
+	queue_redraw()
+
+
+## Croix, stick et flèches, avec répétition. Lu par état plutôt que par événement : un stick envoie des dizaines d'événements.
+func _navigate(delta: float) -> void:
+	var d := Vector2i(int(Input.is_action_pressed("ui_right")) - int(Input.is_action_pressed("ui_left")), int(Input.is_action_pressed("ui_down")) - int(Input.is_action_pressed("ui_up")))
+	if d.x and d.y:
+		d.x = 0
+	if d == Vector2i.ZERO:
+		_armed = true
+		_dir = d
+		return
+	if not _armed:
+		return
+	if d != _dir:
+		_dir = d
+		_hold = REPEAT_FIRST
+		move(d)
+		return
+	_hold -= delta
+	if _hold <= 0.0:
+		_hold += REPEAT
+		move(d)
+
+
+func move(d: Vector2i) -> void:
+	if _rows.is_empty():
+		return
+	var c := cols()
+	if d.x:
+		if row().has("adjust"):
+			_adjust(row(), d.x)
+		elif c > 1:
+			var x := _focus % c + d.x
+			if x >= 0 and x < c and _focus + d.x < _rows.size():
+				select(_focus + d.x)
+			elif pages() > 1 and _page + d.x >= 0 and _page + d.x < pages():
+				# Au bord de la grille, on passe à la page suivante sur la même rangée.
+				var line := (_focus % per_page()) / c
+				select((_page + d.x) * per_page() + line * c + (0 if d.x > 0 else c - 1))
+		return
+	var n := _focus + d.y * c
+	if n >= 0 and n < _rows.size():
+		select(n)
+	elif c == 1:
+		select(posmod(n, _rows.size()))
+	elif d.y > 0 and _focus / c < (_rows.size() - 1) / c:
+		select(_rows.size() - 1)
 
 
 func _input(e: InputEvent) -> void:
-	if e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"):
-		if _focus < _rows.size() and _rows[_focus].has("adjust"):
-			_adjust(_rows[_focus], 1 if e.is_action_pressed("ui_right") else -1)
-			get_viewport().set_input_as_handled()
-	elif tabs.size() > 1 and e.is_action_pressed("tab_prev"):
+	if _closing or not visible:
+		return
+	var used := true
+	if tabs.size() > 1 and e.is_action_pressed("tab_prev"):
 		_switch(tab - 1)
-		get_viewport().set_input_as_handled()
 	elif tabs.size() > 1 and e.is_action_pressed("tab_next"):
 		_switch(tab + 1)
-		get_viewport().set_input_as_handled()
-	elif closable and (e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause")):
-		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and tabs.size() > 1 and e.physical_keycode >= KEY_1 and e.physical_keycode < KEY_1 + tabs.size():
+		_switch(e.physical_keycode - KEY_1)
+	elif closable and (e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause") or (toggle and e.is_action_pressed(toggle))):
 		close()
+	elif e.is_action_pressed("ui_accept"):
+		_activate(row())
+	else:
+		used = false
+	if used and is_inside_tree():
+		get_viewport().set_input_as_handled()
+
+
+func _gui_input(e: InputEvent) -> void:
+	if _closing:
+		return
+	if e is InputEventMouseMotion:
+		var i := hit(e.position)
+		if i >= 0:
+			select(i)
+	elif e is InputEventMouseButton and e.pressed:
+		match e.button_index:
+			MOUSE_BUTTON_LEFT: click(e.position)
+			MOUSE_BUTTON_WHEEL_UP: move(Vector2i(0, -1))
+			MOUSE_BUTTON_WHEEL_DOWN: move(Vector2i(0, 1))
+
+
+## Ligne sous la souris, ou -1.
+func hit(_p: Vector2) -> int:
+	return -1
+
+
+func click(p: Vector2) -> void:
+	var i := hit(p)
+	if i < 0:
+		return
+	select(i)
+	var r := row()
+	if r.has("adjust") and not r.has("act"):
+		_adjust(r, -1 if on_left_arrow(p) else 1)
+	else:
+		_activate(r)
+
+
+func on_left_arrow(_p: Vector2) -> bool:
+	return false
+
+
+## Commandes utiles ici : [[touche, libellé]…]
+func hints() -> Array:
+	var p := Controls.pad
+	var out := []
+	var r := row()
+	if r.has("act"):
+		out.append(["A" if p else "Entrée", r.get("verb", "Valider")])
+	if r.has("adjust"):
+		out.append(["‹ ›", "Régler"])
+	if tabs.size() > 1:
+		out.append(["LB RB" if p else "1-%d" % tabs.size(), _data.get("tabs_hint", "Onglets")])
+	if closable:
+		out.append(["B" if p else "Échap", "Fermer"])
+	return out
+
+
+func draw_hints(c: CanvasItem, p: Vector2, align := UiTheme.CENTER) -> void:
+	var h := hints()
+	var f := UiTheme.bold_font
+	var w := 0.0
+	for x: Array in h:
+		w += maxf(f.get_string_size(x[0], UiTheme.LEFT, -1, 17).x + 16.0, 29.0) + f.get_string_size(x[1], UiTheme.LEFT, -1, 19).x + 38.0
+	if align == UiTheme.CENTER:
+		p.x -= (w - 28.0) * 0.5
+	for x: Array in h:
+		p.x += UiTheme.key(c, p, x[0], 17) + 10.0
+		c.draw_string_outline(f, p, x[1], UiTheme.LEFT, -1, 19, 6, Color(UiTheme.INK, 0.9))
+		c.draw_string(f, p, x[1], UiTheme.LEFT, -1, 19, UiTheme.LIGHT)
+		p.x += f.get_string_size(x[1], UiTheme.LEFT, -1, 19).x + 28.0

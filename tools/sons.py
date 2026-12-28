@@ -79,3 +79,5 @@ ambiance("ambiance_4", 49.0, [0, 1, 3, 6, 7], (40, 160, .7), 0, lambda t: filt(R
 def feu(t): c = np.zeros(len(t)); i = R.integers(0, len(t), 260); c[i] = R.uniform(.3, 1, 260); return filt(np.convolve(c, np.exp(-np.arange(400) / 60) * R.normal(size=400), "same"), 900, 6000) * .35
 ambiance("ambiance_forge", 98.0, MAJ, (120, 420, .13), 0, feu, bright=1.1)
 print(len(os.listdir(OUT)), "sons")
+save("page", mix(filt(noise(.26), 900, 7000) * np.sin(np.pi * T(.26) / .26) ** 1.5 * (.6 + .4 * filt(noise(.26), hi=40) * 6), at(filt(noise(.05), 300, 2500) * env(.05) * .5, .2)), .45)
+save("livre", mix(sweep(.12, 120, 60) * env(.12) * .8, filt(noise(.1), 200, 1800) * env(.1) * .7, at(filt(noise(.2), 1200, 7000) * np.sin(np.pi * T(.2) / .2) ** 2 * .35, .05)), .55)

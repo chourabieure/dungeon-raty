@@ -21,6 +21,8 @@ var price_memory := {}
 var levels := {"pioche": 0, "arme": 0, "armure": 0, "sac": 0, "lanterne": 0, "bottes": 0}
 var deepest := 0
 var bestiary := {}
+## Collection du carnet : id d'objet -> 1, ou "recette/métal" -> meilleure qualité + 1. Les créatures restent dans `bestiary`.
+var codex := {}
 var seed_base := 1
 var seen_intro := false
 ## Désactivé par les tests et les captures pour ne pas toucher la vraie partie.
@@ -31,6 +33,7 @@ func _ready() -> void:
 	seed_base = randi() % 1000000
 	if has_save():
 		load_game()
+	_catch_up()
 
 
 func stat(id: String) -> float:
@@ -55,6 +58,7 @@ func bag_add(id: String, n := 1) -> bool:
 	if Db.METALS.has(id) and bag_count() + n > int(stat("sac")):
 		return false
 	bag[id] = bag.get(id, 0) + n
+	discover(id)
 	Events.bag_changed.emit()
 	return true
 
@@ -71,7 +75,26 @@ func take(store: Dictionary, id: String, n := 1) -> bool:
 
 func give(store: Dictionary, id: String, n := 1) -> void:
 	store[id] = store.get(id, 0) + n
+	discover(id)
 	Events.bag_changed.emit()
+
+
+func discover(id: String, v := 1) -> void:
+	codex[id] = maxi(codex.get(id, 0), v)
+
+
+func discover_craft(it: Dictionary) -> void:
+	discover("%s/%s" % [it.recipe, it.metal], int(it.quality) + 1)
+
+
+## Une sauvegarde d'avant le carnet connaît déjà ce qu'elle possède.
+func _catch_up() -> void:
+	for store: Dictionary in [stock, pouch]:
+		for id: String in store:
+			discover(id)
+	for it: Variant in crafted + shelf:
+		if it:
+			discover_craft(it)
 
 
 ## Fin de descente. `keep` = part du sac conservée (1.0 si remonté vivant).
@@ -122,7 +145,7 @@ func buy(id: String) -> bool:
 	return true
 
 
-const SAVED := ["money", "day", "stock", "pouch", "crafted", "shelf", "price_memory", "levels", "deepest", "bestiary", "seed_base", "seen_intro"]
+const SAVED := ["money", "day", "stock", "pouch", "crafted", "shelf", "price_memory", "levels", "deepest", "bestiary", "codex", "seed_base", "seen_intro"]
 
 
 func has_save() -> bool:
@@ -155,6 +178,7 @@ func restore(d: Dictionary) -> void:
 	for k: String in SAVED:
 		if d.has(k):
 			set(k, _ints(d[k]))
+	_catch_up()
 
 
 ## JSON ne connaît que les flottants : on remet les entiers en entiers.
@@ -177,4 +201,5 @@ func reset() -> void:
 	fresh.free()
 	seed_base = randi() % 1000000
 	bag.clear()
+	_catch_up()
 	save_game()

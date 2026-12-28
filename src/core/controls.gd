@@ -43,8 +43,9 @@ func _enter_tree() -> void:
 		InputMap.add_action(action, 0.18 if action.begins_with("look") or action.begins_with("move") else 0.4)
 		for spec: Array in MAP[action]:
 			InputMap.action_add_event(action, _make(spec))
-	# Les menus répondent aussi à X/clavier E comme validation secondaire.
-	InputMap.action_add_event("ui_accept", _make(["k", KEY_E]))
+	# Godot ne relie ni A ni B aux menus par défaut. E valide aussi, comme en jeu.
+	for spec: Array in [["ui_accept", ["k", KEY_E]], ["ui_accept", ["b", JOY_BUTTON_A]], ["ui_cancel", ["b", JOY_BUTTON_B]]]:
+		InputMap.action_add_event(spec[0], _make(spec[1]))
 
 
 func _make(spec: Array) -> InputEvent:
