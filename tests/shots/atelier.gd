@@ -43,6 +43,65 @@ static func grow(G: Node) -> void:
 	G.shelf = shelf
 
 
+## Surfaces confondues : la caméra bouge d'un millimètre, une image propre ne change presque pas.
+func flicker(tree: SceneTree, s: Variant, st: String, dir: String) -> void:
+	var Sc: Variant = load("res://tests/shots/scintille.gd").new()
+	s.player.hands.visible = false
+	s.env.volumetric_fog_enabled = false
+	s.env.glow_enabled = false
+	for v: String in VIEWS[st]:
+		s.player.place(VIEWS[st][v][0], 0.0)
+		s.player.face(VIEWS[st][v][1])
+		await tree.create_timer(0.4).timeout
+		for f in s.find_children("*", "MeshInstance3D", true, false):
+			if f.mesh is QuadMesh or f.mesh is PlaneMesh:
+				f.visible = false
+		var cam: Camera3D = tree.root.get_camera_3d()
+		var fixed := Camera3D.new()
+		s.add_child(fixed)
+		fixed.global_transform = cam.global_transform
+		fixed.fov = cam.fov
+		fixed.near = cam.near
+		fixed.far = cam.far
+		fixed.current = true
+		tree.paused = true
+		RenderingServer.render_loop_enabled = true
+		var A: Image = await Sc._shot(tree)
+		fixed.global_position += Vector3(0.0006, 0.0006, 0.0006)
+		var B: Image = await Sc._shot(tree)
+		RenderingServer.render_loop_enabled = false
+		tree.paused = false
+		var d: Array = Sc._diff(A, B, 10)
+		print("scintille ", st, " ", v, " ", d[0])
+		if d[0] > 0.05:
+			A.save_png("%s/sc_%s_%s_a.png" % [dir, st, v])
+			B.save_png("%s/sc_%s_%s_b.png" % [dir, st, v])
+		fixed.free()
+		cam.current = true
+
+
+## Ce qui s'enfonce dans la roche ou dans un voisin.
+func clipping(s: Variant, st: String) -> void:
+	var boxes := []
+	for f: Node3D in s.furniture.values() + [s.decor._auto]:
+		for m: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
+			var b := m.mesh.get_aabb()
+			if b.size.y < 0.3 or m.mesh is QuadMesh or m.mesh is BoxMesh:
+				continue
+			var deep := 0
+			for x: float in [0.15, 0.5, 0.85]:
+				for z: float in [0.15, 0.5, 0.85]:
+					var q: Vector3 = m.global_transform * (b.position + b.size * Vector3(x, 0.55, z))
+					deep += int(s.rock.sample(q) > 0.12)
+			if deep > 2 and f is Furniture:
+				print("dans la roche ", st, " : ", f.data.type, " ", m.global_position, " ", deep, "/9")
+			var w := m.global_transform * b.grow(-0.06)
+			for o: Array in boxes:
+				if o[1] != f and o[0].intersects(w) and (f is Furniture) != (o[1] is Furniture):
+					print("se touchent ", st, " : ", o[2], " / ", m.mesh.resource_name if m.mesh.resource_name else m.name, " ", m.global_position)
+			boxes.append([w, f, f.data.type if f is Furniture else "vrac"])
+
+
 ## Le mode construction en action : un étal qu'on s'apprête à poser, puis une route qu'on trace.
 func gesture(tree: SceneTree, G: Node, s: Variant, dir: String) -> void:
 	G.stock = {"bois": 20, "fibre": 9, "pierre": 40}
@@ -87,6 +146,9 @@ func run(tree: SceneTree, a: Array) -> void:
 				await tree.process_frame
 			Engine.time_scale = 1.0
 			print("clients ", s.shop.opened, " ", s.shop.customers.map(func(c: Variant) -> Array: return [c.state, c.position, c.slot]))
+		if "scintille" in a:
+			await flicker(tree, s, st, a[0])
+			clipping(s, st)
 		if "geste" in a:
 			await gesture(tree, G, s, a[0])
 		for v: String in VIEWS[st]:

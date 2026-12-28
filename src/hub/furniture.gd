@@ -34,17 +34,27 @@ func _ready() -> void:
 		"coffre":
 			_put("forge", "coffre", Vector3(0, 0, -0.4))
 			_put("forge", "caisse", Vector3(0.70, 0, -0.55), 0.2, 0.8)
+			_part("decor", "corde_lovee", Vector3(0.62, 0.40, -0.6), 0.6, 0.7)
+			_part("decor", "outils", Vector3(-0.05, 0, 0.45), 0.4, 0.7)
 		"perso":
 			_put("forge", "coffre", Vector3(0, 0, -0.4), 0.0, 0.85)
 			_part("gisements", "toile", Vector3(0.05, 0.62, -0.4), 0.3)
 		"feu":
 			_put("grotte", "foyer", Vector3.ZERO)
+			for i in 3:
+				var a := 0.5 + i * 2.2
+				_part("decor", "tabouret", Vector3(sin(a), 0, cos(a)) * 0.82, a + 0.3)
 			_flames(Vector3(0, 0.06, 0), 0.28, 2.6, 10.0)
 		"comptoir":
 			if data.lvl > 0:
 				_put("forge", "comptoir", Vector3(0, 0, 0.1), 0.0, 0.86)
 			else:
 				_put("atelier", "comptoir_fortune", Vector3(0, 0, 0.1))
+			var top := 0.80 if data.lvl > 0 else 0.86
+			_part("decor", "bougies", Vector3(-0.72, top, 0.05), 0.4)
+			_part("decor", "vaisselle", Vector3(0.62, top, 0.0), 0.8, 0.8)
+			_part("decor", "sacs", Vector3(-0.35, 0, -0.68), PI, 0.75)
+			_glow(Vector3(-0.72, top + 0.35, 0.1), 0.9, 3.5)
 		"tonneau":
 			_put("forge", "tonneau", Vector3(-0.55, 0, -0.55), 0.6)
 			_put("forge", "caisse", Vector3(0.15, 0, -0.66), 0.15, 0.85)

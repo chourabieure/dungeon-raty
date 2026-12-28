@@ -36,6 +36,8 @@ func refresh() -> void:
 	_veins(st)
 	_litter(st)
 	_props(st)
+	_ground(st)
+	_lamps(st)
 
 
 func _many(kit: String, part: String, list: Array, reach := 40.0) -> void:
@@ -200,7 +202,7 @@ func _props(st: Dictionary) -> void:
 			var d := walls[int(_roll(c, 80) * walls.size())]
 			var used := Chantier.at(st, c)
 			# Une torche par pan de mur, là où quelqu'un travaille ou passe.
-			if _roll(c, 81) < 0.75 and torches.all(func(o: Vector2i) -> bool: return maxi(absi(o.x - c.x), absi(o.y - c.y)) >= 4):
+			if (used.is_empty() or Db.BUILDS[used.type].get("passe", false)) and _roll(c, 81) < 0.85 and torches.all(func(o: Vector2i) -> bool: return maxi(absi(o.x - c.x), absi(o.y - c.y)) >= 4):
 				if _torch(c, d):
 					torches.append(c)
 			elif Chantier.height(c) > 4.0 and _roll(c, 90) < 0.4:
@@ -216,7 +218,7 @@ func _props(st: Dictionary) -> void:
 				if VRAC.has(b.type) and far < best:
 					best = far
 					near = b.type
-			if _roll(c, 82) > (0.62 if near else 0.35):
+			if _roll(c, 82) > (0.9 if near else 0.6):
 				continue
 			var set_: Array = VRAC[near]
 			var off := (_roll(c, 83) - 0.5) * 0.7
@@ -226,6 +228,62 @@ func _props(st: Dictionary) -> void:
 				var e: Array = set_[int(_roll(c, 88) * set_.size())]
 				if e != a:
 					_against(c, d, off + (0.85 if off < 0.0 else -0.85), e[0], e[1], e[2] * 0.85, _roll(c, 89) * 1.2)
+
+
+## Sol des salles : mousse, gravats, éclats de bois, de plus en plus rares vers les postes de travail. Rien ne dépasse la cheville.
+func _ground(st: Dictionary) -> void:
+	var lists := {"mousse": [], "planches": [], "eclats": [], "gravats": []}
+	for z in range(Chantier.Z0, -Chantier.Z0 + 1):
+		for x in range(Chantier.X0, -Chantier.X0 + 1):
+			var c := Vector2i(x, z)
+			if not Chantier.is_open(st, c) or Chantier.reserved(c) or Chantier.at(st, c) or st.floors.has(Chantier.key(c)):
+				continue
+			for i in 4:
+				var p := Chantier.pos(c) + Vector3(_roll(c, 100 + i) - 0.5, 0, _roll(c, 110 + i) - 0.5) * 1.8
+				# Contre la paroi l'objet entrerait dans la roche.
+				if rock.sample(p + Vector3.UP * 0.4) > -0.35:
+					continue
+				var r := _roll(c, 120 + i)
+				var kind: String = "mousse" if r < 0.24 else ("gravats" if r < 0.78 else ("eclats" if r < 0.93 else "planches"))
+				if kind == "planches" and (i or _roll(c, 140) > 0.4):
+					continue
+				var k: float = {"mousse": 1.0, "planches": 0.55, "eclats": 0.5, "gravats": 0.42}[kind] * (0.7 + 0.6 * _roll(c, 130 + i))
+				lists[kind].append(Transform3D(Basis(Vector3.UP, r * 40.0).scaled(Vector3.ONE * k), p + Vector3.DOWN * 0.01))
+	_many("decor", "mousse", lists.mousse, 22.0)
+	_many("decor", "planches", lists.planches, 22.0)
+	_many("gisements", "bois", lists.eclats, 16.0)
+	_many("grotte", "caillou_b", lists.gravats, 16.0)
+
+
+## Lanternes pendues à la voûte des grandes salles, au-dessus des têtes.
+func _lamps(st: Dictionary) -> void:
+	var hung: Array[Vector2i] = []
+	for z in range(Chantier.Z0, -Chantier.Z0 + 1):
+		for x in range(Chantier.X0, -Chantier.X0 + 1):
+			var c := Vector2i(x, z)
+			if Chantier.plan(c) != "o" or _roll(c, 150) > 0.5 or Chantier.VOISINS.any(func(d: Vector2i) -> bool: return not Chantier.is_open(st, c + d)):
+				continue
+			if hung.any(func(o: Vector2i) -> bool: return maxi(absi(o.x - c.x), absi(o.y - c.y)) < 4):
+				continue
+			var p := Chantier.pos(c) + Vector3(_roll(c, 151) - 0.5, 0, _roll(c, 152) - 0.5) * 0.8
+			var top := rock.march(p + Vector3.UP * 2.0, Vector3.UP)
+			if top.is_empty():
+				continue
+			hung.append(c)
+			var y := 2.55 + 0.35 * _roll(c, 153)
+			var cord := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = Vector3(0.025, top.pos.y - y + 0.15, 0.025)
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.20, 0.13, 0.10)
+			mat.roughness = 1.0
+			b.material = mat
+			cord.mesh = b
+			cord.position = Vector3(p.x, y + b.size.y * 0.5, p.z)
+			cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_auto.add_child(cord)
+			Assets.node("decor", "lanterne_susp", _auto, Vector3(p.x, y, p.z), _roll(c, 154) * TAU)
+			Flicker.make(_auto, Vector3(p.x, y - 0.62, p.z), Color(1.0, 0.80, 0.54), 1.5, 7.5, 1.0).set_meta("s", false)
 
 
 func _torch(c: Vector2i, d: Vector2i) -> bool:
