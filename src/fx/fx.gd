@@ -15,6 +15,7 @@ const KINDS := {
 }
 
 static var current: Fx
+static var _meshes := {}
 
 var _pools := {}
 var _next := {}
@@ -84,6 +85,16 @@ func _make(kind: String) -> GPUParticles3D:
 		gt.gradient = g
 		m.color_ramp = gt
 	p.process_material = m
+	p.draw_pass_1 = _mesh(kind, soft)
+	return p
+
+
+## Un maillage et un matériau par effet, partagés par toute la réserve et gardés d'une descente à l'autre.
+static func _mesh(kind: String, soft: bool) -> Mesh:
+	if _meshes.has(kind):
+		return _meshes[kind]
+	var d: Array = KINDS[kind]
+	var out: Mesh
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	if soft:
@@ -95,16 +106,17 @@ func _make(kind: String) -> GPUParticles3D:
 		mat.proximity_fade_enabled = true
 		mat.proximity_fade_distance = 0.3
 		q.material = mat
-		p.draw_pass_1 = q
+		out = q
 	else:
 		var b := BoxMesh.new()
 		b.size = Vector3(1, 0.7, 0.8) * d[4]
 		b.material = mat
-		p.draw_pass_1 = b
+		out = b
 	if d[6] > 0.0:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.albedo_color = Color(d[6], d[6], d[6])
-	return p
+	_meshes[kind] = out
+	return out
 
 
 static var _blob_tex: GradientTexture2D

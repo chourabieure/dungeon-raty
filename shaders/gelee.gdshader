@@ -16,4 +16,5 @@ void fragment() {
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
 }
+#define MAT
 #include "res://shaders/toon_light.gdshaderinc"

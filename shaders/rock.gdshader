@@ -80,4 +80,5 @@ void fragment() {
 	EMISSION = glow * m.a * glow_energy;
 }
 
+#define MAT
 #include "res://shaders/toon_light.gdshaderinc"

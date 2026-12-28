@@ -35,6 +35,8 @@ func _process(delta: float) -> void:
 		var l: Light3D = list[i][1]
 		l.visible = i < p.lights
 		var s: bool = l.get_meta("s") and shadows > 0 and i < p.lights
-		l.shadow_enabled = s
+		# Réécrire la même valeur suffit à faire redessiner la carte d'ombre : on n'y touche que si elle change.
+		if l.shadow_enabled != s:
+			l.shadow_enabled = s
 		if s:
 			shadows -= 1
