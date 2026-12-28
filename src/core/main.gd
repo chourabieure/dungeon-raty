@@ -2,6 +2,8 @@ class_name Main
 extends Node3D
 ## Chef d'orchestre : scènes, fondus, pile de menus, pause, arrêt sur impact.
 
+static var current: Main
+
 var scene: Node3D
 var hud: Hud
 var menus: Array[ListMenu] = []
@@ -18,6 +20,7 @@ var _where := {}
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
+	current = self
 	_ui = CanvasLayer.new()
 	add_child(_ui)
 	hud = Hud.new()
@@ -39,6 +42,7 @@ func _ready() -> void:
 		_close_menus()
 		_start())
 	Net.roster_changed.connect(_on_roster)
+	Net.roster_changed.connect(func() -> void: _stale = true)
 	Net.player_arrived.connect(func(i: int) -> void: Events.toast.emit("%s a rejoint la partie" % Net.player_name(i), Color(0.7, 1.0, 0.6)))
 	Net.player_left.connect(func(_i: int, who: Dictionary) -> void: Events.toast.emit("%s est parti" % who.nom, Color(0.8, 0.8, 0.7)))
 	Shared.changed.connect(func(k: String, _p: Array) -> void: _stale = _stale or k != PlaceState.KEY)
@@ -191,7 +195,11 @@ func _hitstop(sec: float) -> void:
 
 
 func _on_net_ended(reason: String) -> void:
-	await back_to_title()
+	if playing:
+		await back_to_title()
+	elif menus.size() > 1:
+		# L'écran d'attente.
+		menus[-1].close()
 	Events.toast.emit(reason, Color(1, 0.7, 0.5))
 
 
@@ -208,9 +216,22 @@ func back_to_title() -> void:
 	_close_menus()
 	Engine.time_scale = 1.0
 	playing = false
+	Net.leave()
 	hud.show_all = false
 	await _fade_to(1.0, 0.3)
 	_title()
+
+
+## Depuis l'écran titre, vers le monde déjà chargé. `open` : ouvert aux amis tout de suite.
+func leave_title(open: bool) -> void:
+	_close_menus()
+	if open:
+		var err := Net.host()
+		if err:
+			Events.toast.emit(err, Color(1, 0.6, 0.45))
+	await _start()
+	if open and Net.mode == Net.HOST:
+		Events.toast.emit("Partie ouverte. L'adresse est dans Pause › Joueurs", Color(0.7, 1.0, 0.6))
 
 
 ## Quelqu'un change de lieu : on le dit aux autres.
@@ -225,6 +246,8 @@ func _on_roster() -> void:
 
 
 func _process(_d: float) -> void:
+	if not menus.is_empty() and menus[-1].has_meta("lan") and menus[-1].get_meta("lan") != Net.lan.size():
+		_stale = true
 	if _stale:
 		_stale = false
 		if not menus.is_empty():

@@ -17,7 +17,7 @@ static func material(kit: String, variant := "kit") -> ShaderMaterial:
 			if ResourceLoader.exists(path):
 				m.set_shader_parameter("tex_" + t, load(path))
 		# Contour encré plus épais sur ce qui vit et ce qu'on tient, comme un personnage posé sur un décor peint.
-		if kit == "monstres" or variant == "kit_main":
+		if kit in ["monstres", "raty"] or variant == "kit_main":
 			var ink := ShaderMaterial.new()
 			ink.shader = load("res://shaders/%s.gdshader" % ("contour_main" if variant == "kit_main" else "contour"))
 			m.next_pass = ink

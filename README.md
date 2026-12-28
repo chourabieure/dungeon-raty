@@ -11,6 +11,18 @@ godot --path .
 
 Qualité au lancement : `godot --path . -- --quality=N` (0 Patate, 1 Moyen, 2 Haut, 3 Ultra), ou dans Réglages.
 
+## Jouer à plusieurs
+
+Écran titre, **Jouer à plusieurs**. Quatre gobelins au plus, même version du jeu pour tous (`git pull` des deux côtés).
+
+- **Héberger** : choisis un monde, il est sauvegardé sur ton ordinateur. On peut aussi ouvrir une partie déjà lancée : Pause, « Inviter des amis ».
+- **Rejoindre** : sur le même réseau, la partie apparaît toute seule dans la liste. Sinon, tape l'adresse IP de l'hôte.
+- **Par Internet** : l'hôte choisit « Ouvrir à Internet » (sa box doit accepter l'UPnP) ou redirige lui-même le port **UDP 24680**.
+
+En commun : l'atelier, la caisse, la réserve, la vitrine, la grotte. À chacun : sac, provisions, équipement, carnet et coffre personnel, retrouvés en revenant.
+
+Pour essayer seul avec deux fenêtres : `godot --path . -- --joueur=Snik` pour la deuxième, puis rejoindre `127.0.0.1`.
+
 ## Où est quoi
 
 | Dossier | Contenu |
@@ -31,6 +43,7 @@ Qualité au lancement : `godot --path . -- --quality=N` (0 Patate, 1 Moyen, 2 Ha
 godot --headless --path . -s tests/check.gd
 godot --headless --fixed-fps 60 --path . -s tests/run.gd -- loop
 godot --headless --fixed-fps 60 --path . -s tests/run.gd -- menus
+tests/net.sh   # deux jeux reliés entre eux : hôte, invité, puis retour de l'invité
 ```
 
 ## Performances

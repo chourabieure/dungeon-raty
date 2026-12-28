@@ -439,18 +439,17 @@ func leave() -> void:
 	if mode == OFF:
 		return
 	var was := mode
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var live := peer != null and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+	var here_: Dictionary = players.get(1, {})
 	if was == HOST:
 		for i: int in others():
 			_refused.rpc_id(i, "L'hôte a fermé la partie.")
-	elif not joining:
+	elif live and not joining:
 		Game.push_perso()
-	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if peer and peer.host:
+		_bye.rpc_id(1)
+	if live:
 		peer.host.flush()
-		if was == CLIENT and peer.get_peer(1):
-			peer.get_peer(1).peer_disconnect_later()
-			peer.host.flush()
-	var here_: Dictionary = players.get(me(), {})
 	_alone()
 	if was == HOST:
 		players[1].merge({"lieu": here_.get("lieu", ""), "pret": here_.get("pret", false)}, true)
@@ -464,6 +463,12 @@ func leave() -> void:
 	if was == CLIENT:
 		Game.back_home()
 	roster_changed.emit()
+
+
+## Un invité part proprement : sa place se libère tout de suite.
+@rpc("any_peer", "call_remote", "reliable")
+func _bye() -> void:
+	_on_gone(multiplayer.get_remote_sender_id())
 
 
 ## Envoi de la sauvegarde personnelle vers l'hôte.

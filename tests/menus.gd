@@ -56,7 +56,7 @@ func _ready() -> void:
 	main._start.call(); main.menus[0].close()
 	while not main.playing or main._busy or main.hud.player.frozen: await get_tree().process_frame
 	var s: Variant = main.scene; var camp := Camp.new()
-	var all := {"sac": {}, "recettes": {"scene": s}, "marchand": {}, "ameliorations": {}, "vitrine": {"slot": 0, "scene": s}, "descente": {}, "camp": {"camp": camp, "player": s.player}, "pause": {"cave": true}, "reglages": {}}
+	var all := {"sac": {}, "recettes": {"scene": s}, "marchand": {}, "ameliorations": {}, "vitrine": {"slot": 0, "scene": s}, "descente": {}, "camp": {"camp": camp, "player": s.player}, "pause": {"cave": true}, "reglages": {}, "coffre": {}, "mondes": {}, "inviter": {}, "plusieurs": {}}
 	for full: bool in [false, true]:
 		print("Partie avancée" if full else "Partie neuve")
 		if full:
@@ -91,6 +91,6 @@ func _ready() -> void:
 	ok(G.pouch.get("bombe", 0) == 1 and G.money < gold, "achat à la souris par le bouton"); m.close(); await frames(15)
 	m = await open("pause", {"cave": false}); m.select(1); await key(KEY_ENTER); await frames(20)
 	ok(main.menus.size() == 2 and not m.visible, "carnet ouvert depuis la pause"); await key(KEY_ESCAPE); await frames(5)
-	ok(main.menus.size() == 1 and m.visible, "retour à la pause"); m.select(3); await key(KEY_ENTER); ok(m._sure == 3, "quitter demande confirmation"); m.select(0); ok(m._sure == -1, "et s'annule"); m.close(); await frames(15)
+	ok(main.menus.size() == 1 and m.visible, "retour à la pause"); m.select(4); await key(KEY_ENTER); ok(m._sure == 4, "quitter demande confirmation"); m.select(0); ok(m._sure == -1, "et s'annule"); m.close(); await frames(15)
 	ok(G.codex.get("epee/argent", 0) > 0, "collection remplie"); camp.free()
 	print("ÉCHECS : ", fails); get_tree().quit(1 if fails else 0)

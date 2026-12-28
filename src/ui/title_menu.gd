@@ -12,7 +12,7 @@ const TIPS := [
 	"Le squelette ? Pare-le. Il se démonte tout seul.",
 ]
 const TIP_TIME := 7.0
-const ROW_H := 68.0
+const ROW_H := 58.0
 
 var _shade: GradientTexture2D
 var _cells: Array[Rect2] = []
@@ -44,8 +44,8 @@ func _draw() -> void:
 	var drop := 1.0 - pow(1.0 - k, 3.0)
 	var logo := UiTheme.art("titre")
 	var lw := 690.0
-	UiTheme.stick(self, "titre", Vector2(left + 86 + lw * 0.5, size.y * 0.5 - 208 - 420.0 * (1.0 - drop)), lw, Color.WHITE, sin(_time * 0.9) * 0.008, Vector2(1.0, 1.0 + 0.10 * exp(-maxf(0.0, _time - 0.6) * 7.0) * sin(_time * 24.0) * float(_time > 0.6)))
-	var y := size.y * 0.5 - 208 + lw * logo.get_height() / logo.get_width() * 0.5 + 30.0
+	UiTheme.stick(self, "titre", Vector2(left + 86 + lw * 0.5, size.y * 0.5 - 232 - 420.0 * (1.0 - drop)), lw, Color.WHITE, sin(_time * 0.9) * 0.008, Vector2(1.0, 1.0 + 0.10 * exp(-maxf(0.0, _time - 0.6) * 7.0) * sin(_time * 24.0) * float(_time > 0.6)))
+	var y := size.y * 0.5 - 232 + lw * logo.get_height() / logo.get_width() * 0.5 + 30.0
 	_cells.clear()
 	var f := UiTheme.title_font
 	for i in _rows.size():

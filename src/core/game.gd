@@ -316,6 +316,12 @@ func give(store: Dictionary, id: String, n := 1) -> void:
 	Events.bag_changed.emit()
 
 
+## Range un objet forgé dans le coffre personnel, sans le compter comme une découverte.
+func stash(k: String) -> void:
+	chest[k] = chest.get(k, 0) + 1
+	Events.bag_changed.emit()
+
+
 func discover(id: String, v := 1) -> void:
 	codex[id] = maxi(codex.get(id, 0), v)
 
@@ -465,6 +471,7 @@ func back_home() -> void:
 	var all := Worlds.list()
 	if all.is_empty() or not open_world(all[0].id):
 		world_id = ""
+		world_name = "La forge"
 		_fresh()
 		_set_perso({})
 

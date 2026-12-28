@@ -281,6 +281,8 @@ func _paint_list(c: CanvasItem, y: float) -> void:
 		var rw := 0.0
 		if d.has("gauge"):
 			rw = _paint_gauge(c, r, d, on)
+		elif d.has("edit"):
+			rw = _paint_field(c, r, d, on, sz)
 		elif right:
 			var arrows := d.has("adjust")
 			rw = minf(UiTheme.bold_font.get_string_size(right, UiTheme.LEFT, -1, sz - 3).x, r.size.x * 0.55)
@@ -301,6 +303,27 @@ func _arrow_pair(c: CanvasItem, x0: float, x1: float, y: float, on: bool) -> voi
 		var push := 3.0 * exp(-_press * 10.0) if on else 0.0
 		var a := Vector2(x0 - push if k < 0 else x1 + push, y)
 		c.draw_colored_polygon(PackedVector2Array([a + Vector2(-5 * k, -8), a + Vector2(7 * k, 0), a + Vector2(-5 * k, 8)]), col)
+
+
+## Champ de texte : une ligne d'encre, le curseur clignote pendant la saisie.
+func _paint_field(c: CanvasItem, r: Rect2, d: Dictionary, on: bool, sz: int) -> float:
+	var w := 300.0
+	var x := r.end.x - w - 18.0
+	var y := r.get_center().y
+	var live := on and typing
+	c.draw_rect(Rect2(x, y - 21, w, 42), Color(1.0, 0.97, 0.88, 0.95 if live else 0.55))
+	c.draw_line(Vector2(x, y + 21), Vector2(x + w, y + 21), UiTheme.RUST if live else UiTheme.INK, 3.0)
+	var s: String = d.value
+	var f := UiTheme.bold_font
+	UiTheme.write(c, f, Vector2(x + 10, y + sz * 0.34), s if s else d.get("hint", ""), sz - 3, UiTheme.INK if s else Color(UiTheme.DIM, 0.8), UiTheme.LEFT, w - 24)
+	if live and Controls.pad and s:
+		var a := f.get_string_size(s.left(_caret), UiTheme.LEFT, -1, sz - 3).x
+		var b := f.get_string_size(s.left(_caret + 1), UiTheme.LEFT, -1, sz - 3).x
+		c.draw_rect(Rect2(x + 9 + a, y - 18, b - a + 2, 36), UiTheme.RUST, false, 2.5)
+	elif live and fmod(_time, 0.9) < 0.5:
+		var a := minf(f.get_string_size(s, UiTheme.LEFT, -1, sz - 3).x, w - 24)
+		c.draw_line(Vector2(x + 13 + a, y - 14), Vector2(x + 13 + a, y + 14), UiTheme.RUST, 2.5)
+	return w
 
 
 func _paint_gauge(c: CanvasItem, r: Rect2, d: Dictionary, on: bool) -> float:

@@ -30,6 +30,18 @@ static func open(id: String, a: Dictionary) -> ListMenu:
 			m.build = _notebook
 		"pause": m.build = _pause.bind(a)
 		"reglages": m.build = _settings
+		"coffre":
+			m.tabs = [{"text": "Reprendre", "icon": "sac"}, {"text": "Déposer", "icon": "ration"}]
+			m.build = _chest
+		"plusieurs":
+			Net.listen(true)
+			m.closed.connect(func() -> void: Net.listen(false))
+			m.build = _together.bind(m)
+		"mondes": m.build = _worlds.bind(a)
+		"inviter": m.build = _invite
+		"attente":
+			m.closable = false
+			m.build = _waiting.bind(m)
 	return m
 
 
@@ -405,8 +417,11 @@ static func _pause(_t: int, a: Dictionary) -> Dictionary:
 	var rows := [
 		{"text": "Reprendre", "act": func() -> String: return "close"},
 		{"text": "Ouvrir le carnet", "act": func() -> void: Events.open_menu.emit("sac", {})},
+		{"text": "Joueurs de la partie" if Net.active() else "Inviter des amis", "right": "%d / %d" % [Net.players.size(), Net.MAX_PLAYERS] if Net.active() else "", "act": func() -> void: Events.open_menu.emit("inviter", {})},
 		{"text": "Réglages et commandes", "act": func() -> void: Events.open_menu.emit("reglages", {})},
 	]
+	if Net.mode == Net.CLIENT:
+		rows.append({"text": "Quitter la partie", "confirm": "Partir ? Tes affaires sont gardées", "act": func() -> void: Main.current.back_to_title()})
 	if a.get("cave", false):
 		rows.append({"text": "Abandonner la descente", "confirm": "Laisser la moitié du sac ?", "act": func() -> String:
 			Events.request_scene.emit("forge", {"alive": false})
@@ -414,8 +429,9 @@ static func _pause(_t: int, a: Dictionary) -> Dictionary:
 	rows.append({"text": "Quitter le jeu", "confirm": "Quitter ? La descente sera perdue" if a.get("cave", false) else "Quitter ? C'est sauvegardé", "act": func() -> void:
 		if not a.get("cave", false):
 			Game.save_game()
+		Net.leave()
 		(Engine.get_main_loop() as SceneTree).quit()})
-	return {"title": "Pause", "rows": rows, "row_h": 78.0, "money": false, "fiche": _summary()}
+	return {"title": "Pause", "rows": rows, "row_h": 72.0, "money": false, "fiche": _summary()}
 
 
 const KEYS := [["interact", "Interagir"], ["attack", "Frapper, miner"], ["block", "Parer"], ["swap", "Pioche ou arme"], ["jump", "Sauter"], ["dash", "Esquiver"], ["sprint", "Courir"], ["crouch", "S'accroupir"], ["use_item", "Utiliser l'objet"], ["next_item", "Objet suivant"], ["lantern", "Lanterne"], ["bag", "Carnet"]]
@@ -464,8 +480,155 @@ static func _title(_t: int, a: Dictionary) -> Dictionary:
 		a.start.call()
 		return "close"}
 	if Game.has_save():
-		fresh.confirm = "Effacer la sauvegarde ?"
+		# Un nouveau monde n'efface plus l'ancien : il reste dans « Mes mondes ».
+		fresh.confirm = "Commencer un autre monde ?"
 	rows.append(fresh)
+	if Worlds.list().size() > 1:
+		rows.append({"text": "Mes mondes", "act": func() -> void: Events.open_menu.emit("mondes", a)})
+	rows.append({"text": "Jouer à plusieurs", "act": func() -> void: Events.open_menu.emit("plusieurs", a)})
 	rows.append({"text": "Réglages", "act": func() -> void: Events.open_menu.emit("reglages", {})})
 	rows.append({"text": "Quitter", "act": func() -> void: (Engine.get_main_loop() as SceneTree).quit()})
 	return {"title": "Dungeon Raty", "rows": rows}
+
+
+# --- Mondes et parties à plusieurs ----------------------------------------------------------------------------------------
+
+static func _worlds(_t: int, a: Dictionary) -> Dictionary:
+	var rows := []
+	for w: Dictionary in Worlds.list().slice(0, 9):
+		var folk: String = "%d gobelin%s" % [w.joueurs, "s" if w.joueurs > 1 else ""]
+		rows.append({"text": w.nom, "right": "Jour %d" % w.jour, "verb": "Ouvrir", "fiche": {"art": "raty", "title": w.nom, "kicker": "Jour %d, %s" % [w.jour, folk], "note": "Dernière visite le %s." % Time.get_date_string_from_unix_time(w.quand + Time.get_time_zone_from_system().bias * 60), "verb": "Ouvrir"}, "act": func() -> String:
+			if not Game.open_world(w.id):
+				Events.toast.emit("Ce monde est illisible", UiTheme.BAD)
+				return ""
+			Main.current.leave_title(a.get("host", false))
+			return ""})
+	if a.get("host", false):
+		rows.append({"text": "Un monde tout neuf", "verb": "Commencer", "fiche": {"art": "raty", "title": "Un monde tout neuf", "note": "Un camp minuscule, de la roche partout, et des amis pour creuser.", "verb": "Commencer"}, "act": func() -> void:
+			Game.reset()
+			Main.current.leave_title(true)})
+	return {"title": "Quel monde ouvrir ?" if a.get("host", false) else "Mes mondes", "subtitle": "Chacun garde ses gobelins, leurs sacs et leurs coffres.", "rows": rows, "money": false}
+
+
+## Une fois dans la partie : qui est là, et l'adresse à donner.
+static func _invite(_t: int) -> Dictionary:
+	var rows := []
+	if Net.mode == Net.OFF:
+		rows.append({"text": "Ouvrir la partie", "verb": "Ouvrir", "act": func() -> void:
+			var err := Net.host()
+			if err:
+				Events.toast.emit(err, UiTheme.BAD)
+			else:
+				Sfx.ui("cloche", -6.0)})
+		return {"title": "Inviter des amis", "subtitle": "Ton monde s'ouvre à %d autres gobelins." % (Net.MAX_PLAYERS - 1), "rows": rows, "money": false, "fiche": {"art": "raty", "title": "La porte est fermée", "note": "Ouvre-la et donne ton adresse. Le monde reste chez toi : c'est ton ordinateur qui le garde."}}
+	var clip := func(s: String) -> Callable:
+		return func() -> void:
+			DisplayServer.clipboard_set(s)
+			Events.toast.emit("Adresse copiée", UiTheme.GOOD)
+	if Net.mode == Net.HOST:
+		for ip: String in Net.local_addresses().slice(0, 2):
+			rows.append({"text": "Même réseau", "right": Net.with_port(ip), "verb": "Copier", "act": clip.call(Net.with_port(ip))})
+		if Net.upnp_busy:
+			rows.append({"text": "Par Internet", "right": "La box réfléchit…", "off": true})
+		elif Net.public_address == "refus":
+			rows.append({"text": "Par Internet", "right": "La box a refusé", "off": true})
+		elif Net.public_address:
+			rows.append({"text": "Par Internet", "right": Net.public_address, "verb": "Copier", "act": clip.call(Net.public_address)})
+		else:
+			rows.append({"text": "Ouvrir à Internet", "confirm": "Ouvrir un port de ta box ?", "act": func() -> void: Net.open_router()})
+	for id: int in Net.players:
+		var p: Dictionary = Net.players[id]
+		var line := {"text": p.nom, "right": "toi" if id == Net.me() else ("à la forge" if p.lieu == "forge" else (Db.STRATA[p.lieu.get_slice(":", 1).to_int()].name if p.lieu.begins_with("grotte") else "arrive…"))}
+		if Net.mode == Net.HOST and id != 1:
+			line.confirm = "Renvoyer %s ?" % p.nom
+			line.act = func() -> void: Net.kick(id)
+		rows.append(line)
+	var how := "Sur le même réseau, tes amis te voient tout seuls dans « Jouer à plusieurs ». Par Internet, il faut ouvrir la box, ou le port UDP %d à la main." % Net.port
+	return {"title": Game.world_name, "count": "%d / %d" % [Net.players.size(), Net.MAX_PLAYERS], "rows": rows, "row_h": 62.0, "money": false, "fiche": {"art": "raty", "title": "La porte est ouverte", "note": how if Net.mode == Net.HOST else "Le monde est gardé chez l'hôte. Ton sac et ton coffre t'y attendront."}}
+
+
+static func _together(_t: int, m: ListMenu) -> Dictionary:
+	var rows := [
+		{"text": "Ton nom", "edit": func(s: String) -> void:
+			Net.nick = s
+			Net.players[1].nom = Net.clean_name(s)
+			Net.save_profile(), "value": Net.nick, "max": 14, "hint": "Gobelin"},
+		{"text": "Héberger", "right": "choisir un monde", "verb": "Héberger", "act": func() -> void: Events.open_menu.emit("mondes", {"host": true})},
+		{"text": "Adresse", "edit": func(s: String) -> void: Net.last_address = s, "value": Net.last_address, "max": 40, "keys": "0123456789.:abcdefghijklmnopqrstuvwxyz-", "hint": "192.168.1.20"},
+	]
+	var go := func(address: String) -> void:
+		var err := Net.join(address)
+		if err:
+			Events.toast.emit(err, UiTheme.BAD)
+		else:
+			Events.open_menu.emit("attente", {})
+	rows.append({"text": "Rejoindre cette adresse", "off": Net.last_address.strip_edges() == "", "verb": "Rejoindre", "act": func() -> void: go.call(Net.last_address)})
+	for address: String in Net.lan:
+		var g: Dictionary = Net.lan[address]
+		rows.append({"text": g.nom, "right": "%d / %d" % [g.joueurs, Net.MAX_PLAYERS], "verb": "Rejoindre", "act": func() -> void: go.call(address)})
+	m.set_meta("lan", Net.lan.size())
+	var near := "Une partie proche apparaît ci-dessous dès qu'un ami du même réseau l'ouvre." if Net.lan.is_empty() else "Des voisins forgent déjà."
+	return {"title": "À plusieurs", "subtitle": near, "rows": rows, "row_h": 66.0, "money": false, "fiche": {"art": "raty", "title": "%d gobelins au plus" % Net.MAX_PLAYERS, "note": "L'hôte garde le monde, l'atelier et la caisse commune. Chacun garde son sac, son équipement et son coffre, et les retrouve en revenant."}}
+
+
+static func _waiting(_t: int, m: ListMenu) -> Dictionary:
+	return {"title": "On toque à la porte…", "subtitle": Net.last_address, "money": false, "rows": [{"text": "Laisser tomber", "act": func() -> void:
+		Net.leave()
+		m.close()}], "fiche": {"art": "raty", "title": "Patience", "note": "Raty colle son oreille contre la roche."}}
+
+
+# --- Coffre personnel ---------------------------------------------------------------------------------------------------------
+
+## "epee/fer/2" -> {recipe, metal, quality}, ou {} pour un simple objet.
+static func _chest_craft(k: String) -> Dictionary:
+	var p := k.split("/")
+	return {"recipe": p[0], "metal": p[1], "quality": int(p[2])} if p.size() == 3 else {}
+
+
+static func _chest(t: int) -> Dictionary:
+	var rows := []
+	if t == 0:
+		for k: String in Game.chest:
+			var it := _chest_craft(k)
+			var f := item_fiche(k) if it.is_empty() else craft_fiche(it.recipe, it.metal, it.quality)
+			f.kicker = "Dans ton coffre : %d" % Game.chest[k]
+			f.verb = "Reprendre"
+			var to_pouch: bool = it.is_empty() and Db.ITEMS.has(k) and (Db.ITEMS[k].has("use") or Db.ITEMS[k].get("shop", false))
+			f.stats = f.get("stats", []) + [{"icon": "sac", "label": "Ira dans", "value": "ta besace" if to_pouch else "la réserve commune"}]
+			rows.append({"text": f.title, "icon": k if it.is_empty() else craft_icon(it.recipe, it.metal), "n": Game.chest[k], "verb": "Reprendre", "fiche": f, "act": func() -> void:
+				if not Game.take(Game.chest, k):
+					return
+				if not it.is_empty():
+					Game.add_craft(it)
+				else:
+					Game.give(Game.pouch if to_pouch else Game.stock, k)
+				Sfx.ui("ramasse", -6.0)})
+	else:
+		for src: Array in [[Game.pouch, "Dans ta besace"], [Game.stock, "Dans la réserve commune"]]:
+			for k: String in src[0]:
+				var f := item_fiche(k)
+				f.kicker = "%s : %d" % [src[1], src[0][k]]
+				f.verb = "Mettre à l'abri"
+				rows.append({"text": f.title, "icon": k, "n": src[0][k], "verb": "Déposer", "fiche": f, "act": func() -> void:
+					if is_same(src[0], Game.stock):
+						Game.pay({k: 1}, func(ok: bool) -> void:
+							if ok:
+								Game.give(Game.chest, k))
+					elif Game.take(src[0], k):
+						Game.give(Game.chest, k)
+					Sfx.ui("ramasse", -6.0)})
+		var seen := {}
+		for it: Dictionary in Game.crafted:
+			var k := "%s/%s/%d" % [it.recipe, it.metal, it.quality]
+			if seen.has(k):
+				continue
+			seen[k] = true
+			var f := craft_fiche(it.recipe, it.metal, it.quality)
+			f.kicker = "Forgé, pas encore vendu"
+			f.verb = "Garder pour moi"
+			rows.append({"text": f.title, "icon": craft_icon(it.recipe, it.metal), "medal": it.quality, "verb": "Déposer", "fiche": f, "act": func() -> void:
+				Shared.ask("retirer_forge", {"it": it}, func(ok: Variant) -> void:
+					if ok:
+						Game.stash(k))
+				Sfx.ui("ramasse", -6.0)})
+	return {"title": "Ton coffre", "subtitle": "Rien qu'à toi. Les autres n'ont pas la clé.", "layout": "grille", "cols": 5, "lines": 4, "cell": 112.0, "rows": rows, "money": false, "empty": "Coffre vide.\nUne araignée y dort." if t == 0 else "Rien à ranger.", "fiche": {"art": "raty", "title": "Ton coffre", "note": "Ce que tu mets ici, personne ne le vend à ta place."} if rows.is_empty() else {}}

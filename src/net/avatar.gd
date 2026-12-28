@@ -87,6 +87,10 @@ func _ready() -> void:
 	_lamp.light_volumetric_fog_energy = 0.6
 	add_child(_lamp)
 	LightBudget.register(_lamp, false)
+	# Sa lanterne, tenue à bout de bras, le brûlerait : les gobelins ont leur calque, qu'elle n'éclaire pas.
+	for m: VisualInstance3D in find_children("*", "MeshInstance3D", true, false):
+		m.layers = 4
+	_lamp.light_cull_mask = 0xFFFFF & ~6
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font = load("res://assets/fonts/texte_gras.woff2")
@@ -95,7 +99,7 @@ func _ready() -> void:
 	_label.outline_modulate = Color(0.13, 0.075, 0.07, 0.95)
 	_label.pixel_size = 0.0034
 	_label.no_depth_test = true
-	_label.position.y = 1.42
+	_label.position.y = 1.30
 	add_child(_label)
 
 

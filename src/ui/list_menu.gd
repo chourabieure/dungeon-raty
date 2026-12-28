@@ -4,6 +4,8 @@ extends Control
 ## `build` est un Callable(tab:int) -> {title, subtitle, rows, layout, cols, count, fiche}. Une ligne :
 ##   {text, right?, color?, desc?, off?, why?, act?: Callable, adjust?: Callable(int), confirm?: String,
 ##    icon?, known?, n?, tag?, pips?, gauge?, fiche?}. `fiche` est décrite dans fiche.gd.
+## Ligne de texte à taper : edit: Callable(String), value: String, max?, keys? (caractères permis). Clavier et Ctrl+V partout ;
+## à la manette, gauche/droite choisit la case et haut/bas fait défiler les caractères de `keys`.
 ## act() renvoie "close" pour fermer ; sinon le menu se reconstruit.
 
 signal closed
@@ -35,6 +37,9 @@ var _dir := Vector2i.ZERO
 var _hold := 0.0
 ## Une direction déjà tenue à l'ouverture (on marchait) ne compte pas.
 var _armed := false
+## Saisie en cours sur la ligne choisie, et case visée à la manette.
+var typing := false
+var _caret := 0
 
 
 func _ready() -> void:
@@ -80,6 +85,7 @@ func select(i: int) -> void:
 	if i == _focus:
 		return
 	_focus = i
+	typing = false
 	_since = 0.0
 	_sure = -1
 	Sfx.ui("clic", -16.0)
@@ -96,6 +102,12 @@ func _turned(_way: int) -> void:
 
 func _activate(r: Dictionary) -> void:
 	if r.is_empty():
+		return
+	if r.has("edit"):
+		typing = not typing
+		_caret = maxi(0, r.value.length() - 1)
+		_press = 0.0
+		Sfx.ui("clic", -8.0)
 		return
 	if r.get("off", false):
 		_deny = 0.0
@@ -193,6 +205,9 @@ func _navigate(delta: float) -> void:
 func move(d: Vector2i) -> void:
 	if _rows.is_empty():
 		return
+	if typing and row().has("edit"):
+		_dial(d)
+		return
 	var c := cols()
 	if d.x:
 		if row().has("adjust"):
@@ -215,8 +230,74 @@ func move(d: Vector2i) -> void:
 		select(_rows.size() - 1)
 
 
+## Saisie à la manette : une case à la fois, comme un cadenas.
+func _dial(d: Vector2i) -> void:
+	var r := row()
+	var s: String = r.value
+	var set_: String = r.get("keys", "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")
+	if d.x > 0 and _caret >= s.length() - 1 and s.length() < r.get("max", 24):
+		_set_text(s + set_[0])
+		_caret = s.length()
+	elif d.x < 0 and _caret == s.length() - 1 and s.length() > 0:
+		_set_text(s.left(-1))
+		_caret = maxi(0, s.length() - 2)
+	elif d.x:
+		_caret = clampi(_caret + d.x, 0, maxi(0, s.length() - 1))
+	elif s == "":
+		_set_text(set_[0])
+	else:
+		_set_text(s.left(_caret) + set_[posmod(set_.find(s[_caret]) + d.y, set_.length())] + s.substr(_caret + 1))
+
+
+func _set_text(s: String) -> void:
+	var r := row()
+	var set_: String = r.get("keys", "")
+	var out := ""
+	for ch in s:
+		if ch.unicode_at(0) >= 32 and (set_ == "" or ch in set_):
+			out += ch
+	r.edit.call(out.left(r.get("max", 24)))
+	Sfx.ui("clic", -18.0, 1.2)
+	refresh()
+
+
+## Renvoie true si la touche a servi à écrire.
+func _type(e: InputEventKey) -> bool:
+	var s: String = row().value
+	if e.is_command_or_control_pressed():
+		if e.keycode == KEY_V:
+			_set_text(s + DisplayServer.clipboard_get().strip_edges())
+			return true
+		return false
+	match e.keycode:
+		KEY_BACKSPACE:
+			_set_text(s.left(-1))
+			return true
+		KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_TAB:
+			typing = false
+			return true
+		KEY_UP, KEY_DOWN:
+			typing = false
+			return false
+	if e.unicode >= 32:
+		_set_text(s + char(e.unicode))
+		_caret = maxi(0, row().value.length() - 1)
+	return true
+
+
 func _input(e: InputEvent) -> void:
 	if _closing or not visible:
+		return
+	if e is InputEventKey and e.pressed and row().has("edit"):
+		# Taper écrit directement, sans valider d'abord ; seules les touches de navigation gardent leur rôle.
+		if not typing and e.unicode > 32 and not e.is_command_or_control_pressed():
+			typing = true
+		if (typing or (e.keycode == KEY_V and e.is_command_or_control_pressed())) and _type(e):
+			get_viewport().set_input_as_handled()
+			return
+	if typing and e.is_action_pressed("ui_cancel"):
+		typing = false
+		get_viewport().set_input_as_handled()
 		return
 	var used := true
 	if tabs.size() > 1 and e.is_action_pressed("tab_prev"):
@@ -275,6 +356,11 @@ func hints() -> Array:
 	var p := Controls.pad
 	var out := []
 	var r := row()
+	if r.has("edit"):
+		out.append(["↕" if p else "Clavier", "Choisir" if p else "Écrire"])
+		if p:
+			out.append(["↔", "Case"])
+		out.append(["A" if p else "Entrée", "Fini" if typing else "Modifier"])
 	if r.has("act"):
 		out.append(["A" if p else "Entrée", r.get("verb", "Valider")])
 	if r.has("adjust"):
