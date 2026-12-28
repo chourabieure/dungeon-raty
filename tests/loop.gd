@@ -84,8 +84,12 @@ func _ready() -> void:
 	ok(G.bag.get("bronze", 0) >= 2, "minerai ramassé : %s" % G.bag)
 	# Creuser
 	var before: int = world.stats.applied
+	# Un rat à portée prendrait le coup à la place de la roche : on écarte ceux que le minage a attirés.
+	for m in get_tree().get_nodes_in_group("monstre_actif"):
+		if m.global_position.distance_to(p.global_position) < 8.0: m.queue_free()
 	p._pitch = -1.2; await frames(2); await tap("attack")
-	ok(await until(func() -> bool: return world.stats.applied > before, 600), "la roche se creuse")
+	var dug: bool = await until(func() -> bool: return world.stats.applied > before, 600)
+	ok(dug, "la roche se creuse")
 	# Combat
 	await tap("swap"); await frames(50); ok(p.tool == 1, "arme en main")
 	var rat: Variant = null

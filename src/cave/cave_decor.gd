@@ -35,9 +35,10 @@ static func prepare(index: int) -> void:
 		_meshes[s[0]] = Assets.mesh("grotte", s[0])
 
 
-static func scatter(layout: CaveLayout, key: Vector3i, m: Dictionary, scale: float, digs: Array) -> Dictionary:
+## Positions seules : {nom du mesh: [Transform3D]}. Séparé de scatter() car MultiMesh ne stocke rien sans affichage.
+static func place(layout: CaveLayout, key: Vector3i, m: Dictionary, scale: float, digs: Array) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(key) ^ layout.seed_value
+	var base := hash(key) ^ layout.seed_value
 	var idx: PackedInt32Array = m.indices
 	var verts: PackedVector3Array = m.verts
 	var normals: PackedVector3Array = m.normals
@@ -47,6 +48,8 @@ static func scatter(layout: CaveLayout, key: Vector3i, m: Dictionary, scale: flo
 	for t in range(0, idx.size(), 6):
 		var a := verts[idx[t]]
 		var n := normals[idx[t]]
+		# Un tirage par quad, d'après sa cellule : creuser ne redistribue pas le reste du chunk.
+		rng.seed = hash([base, Vector3i((a * 2.0).floor()), Vector3i((verts[idx[t + 2]] * 2.0).floor())])
 		var where := "sol" if n.y > 0.75 else ("plafond" if n.y < -0.6 else "mur")
 		# Un quad de surface nets couvre ~0.25 m².
 		for s: Array in table:
@@ -68,6 +71,11 @@ static func scatter(layout: CaveLayout, key: Vector3i, m: Dictionary, scale: flo
 				lists[s[0]] = []
 			lists[s[0]].append(Transform3D(b.scaled(Vector3.ONE * k), p - up * 0.05))
 			break
+	return lists
+
+
+static func scatter(layout: CaveLayout, key: Vector3i, m: Dictionary, scale: float, digs: Array) -> Dictionary:
+	var lists := place(layout, key, m, scale, digs)
 	var out := {}
 	for id: String in lists:
 		var mesh: Mesh = _meshes.get(id)

@@ -71,14 +71,14 @@ func _ready() -> void:
 func sleep() -> void:
 	set_physics_process(false)
 	rig.set_process(false)
-	visible = false
+	rig.visible = false
 	remove_from_group("monstre_actif")
 
 
 func wake() -> void:
 	set_physics_process(true)
 	rig.set_process(true)
-	visible = true
+	rig.visible = true
 	reset_physics_interpolation()
 	add_to_group("monstre_actif")
 
