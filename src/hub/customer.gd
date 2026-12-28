@@ -59,7 +59,7 @@ func _next() -> void:
 	_seen.append(slot)
 	var s: Vector3 = ForgeScene.STANDS[slot]
 	var stop := s + (Vector3(0.95, 0, 0) if slot == 5 else Vector3(0, 0, 0.85 if s.z < 0 else -0.85))
-	_path = [Vector3(4.95, 0, 0), stop] if state == State.ENTER else [Vector3(4.85, 0, signf(position.z) * 1.2), stop]
+	_path.assign([Vector3(4.95, 0, 0), stop] if state == State.ENTER else [Vector3(4.85, 0, signf(position.z) * 1.2), stop])
 	state = State.BROWSE
 
 

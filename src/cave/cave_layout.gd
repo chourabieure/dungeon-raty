@@ -204,6 +204,8 @@ func density_block(c: Vector3i, noise: FastNoiseLite, digs: Array) -> PackedFloa
 			var ab := p.b - p.a
 			var inv := 1.0 / maxf(ab.length_squared(), 0.001)
 			var r := p.r.x
+			# Le bruit ne pince jamais un tunnel sous 1 m de rayon : tout reste atteignable.
+			var cap := r - 1.0
 			for z in range(lo.z, hi.z + 1):
 				var layer := nz[z]
 				for y in range(lo.y, hi.y + 1):
@@ -214,7 +216,7 @@ func density_block(c: Vector3i, noise: FastNoiseLite, digs: Array) -> PackedFloa
 						var t := clampf(w.dot(ab) * inv, 0.0, 1.0)
 						var q := w - ab * t
 						var n := (layer[x + row] - 127.5) * 0.0157
-						var d := maxf(q.length() - r + n * 0.75, -q.y - r * 0.62 + n * 0.22)
+						var d := maxf(q.length() - r + minf(n * 0.75, cap), -q.y - r * 0.62 + n * 0.22)
 						if d < out[i]:
 							out[i] = d
 						i += 1
@@ -247,7 +249,7 @@ func sample(w: Vector3) -> float:
 			var ab := p.b - p.a
 			var t := clampf((w - p.a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
 			var q := w - p.a - ab * t
-			d = maxf(q.length() - p.r.x + n * 0.75, -q.y - p.r.x * 0.62 + n * 0.22)
+			d = maxf(q.length() - p.r.x + minf(n * 0.75, p.r.x - 1.0), -q.y - p.r.x * 0.62 + n * 0.22)
 		best = minf(best, d)
 	return best
 

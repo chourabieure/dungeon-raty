@@ -76,6 +76,7 @@ var _fall_v := 0.0
 var _was_floor := true
 var _sprinting := false
 var _use_t := -1.0
+var _swap_buf := false
 var _regen_wait := 0.0
 
 
@@ -479,6 +480,7 @@ func _footsteps(delta: float) -> void:
 
 func _swap() -> void:
 	if _attack_t >= 0.0:
+		_swap_buf = true
 		return
 	tool = Tool.WEAPON if tool == Tool.PICK else Tool.PICK
 	hands.swap()
@@ -499,6 +501,9 @@ func _combat(delta: float) -> void:
 			_strike()
 		if _attack_t >= _attack_len:
 			_attack_t = -1.0
+			if _swap_buf:
+				_swap_buf = false
+				_swap()
 	var want := _attack_buf > 0.0 or (Input.is_action_pressed("attack") and tool == Tool.PICK)
 	if want and _attack_t < 0.0 and not frozen and not blocking and _use_t < 0.0:
 		_attack_buf = 0.0

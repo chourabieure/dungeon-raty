@@ -32,7 +32,7 @@ func _ready() -> void:
 	Events.player_died.connect(_on_death)
 	Events.hitstop.connect(_hitstop)
 	get_window().focus_exited.connect(func() -> void:
-		if playing and menus.is_empty() and DisplayServer.get_name() != "headless":
+		if playing and scene and menus.is_empty() and DisplayServer.get_name() != "headless":
 			open_menu("pause", {"cave": scene is CaveScene}))
 	_title()
 
@@ -100,7 +100,10 @@ func _go(make: Callable, time := 0.35) -> void:
 
 func _swap(next: Node3D) -> void:
 	if scene:
+		hud.player = null
+		hud.craft = null
 		scene.queue_free()
+		scene = null
 		await get_tree().process_frame
 	scene = next
 	next.process_mode = PROCESS_MODE_PAUSABLE
