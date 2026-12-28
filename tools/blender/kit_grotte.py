@@ -1,7 +1,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 import math, numpy as np
 from sculpt import Sculpt, build_kit, rot
-G = (.42, .43, .43); GD = (.30, .30, .32); BOIS = (.42, .27, .15); BD = (.30, .19, .11); CORDE = (.62, .50, .32); OS = (.80, .74, .60)
+G = (.62, .57, .52); GD = (.50, .45, .44); BOIS = (.62, .45, .30); BD = (.49, .34, .25); CORDE = (.78, .66, .46); OS = (.91, .85, .71)
 P = {}
 rng = np.random.default_rng(5)
 
@@ -15,19 +15,20 @@ P["stalactite"] = (s, dict(rough=.02, freq=9, tris=240, px=256, seed=6))
 
 
 def champi(s, x, z, h, r, cap, lean=0.0):
-    s.ball((x + lean, h + r * .10, z), (r, r * .55, r), cap, "lueur", k=0); s.ball((x + lean, h - r * .34, z), (r * .93, r * .45, r * .93), sub=True)
-    s.limb((x, -.03, z), (x + lean, h, z), .16 * r + .012, .12 * r + .008, (.82, .78, .66), "peau", k=.01)
-    s.ball((x + lean, h + r * .02, z), (r * .86, r * .14, r * .86), (.95, .90, .70), "lueur", k=.004)
+    s.ball((x + lean, h + r * .10, z), (r, r * .62, r), cap, "peau", k=0)
+    for i in range(6): a = i * 2.4; q = .30 + .52 * (i % 3) / 2; s.ball((x + lean + math.cos(a) * r * q, h + r * .10 + r * .60 * math.sqrt(1 - q * q), z + math.sin(a) * r * q), (r * .13, r * .06, r * .13), (.97, .92, .78), "peau", k=0); s.ball((x + lean, h - r * .34, z), (r * .93, r * .45, r * .93), sub=True)
+    s.limb((x, -.03, z), (x + lean, h, z), .16 * r + .012, .12 * r + .008, (.93, .87, .73), "peau", k=.01)
+    s.ball((x + lean, h + r * .02, z), (r * .86, r * .14, r * .86), (1., .88, .58), "lueur", k=.004)
     return s
-s = Sculpt(); champi(s, 0, 0, .20, .11, (.18, .72, .66), .02); champi(s, .13, .05, .11, .07, (.22, .80, .70), .02); champi(s, -.08, .10, .08, .05, (.18, .65, .60))
+s = Sculpt(); champi(s, 0, 0, .20, .11, (.80, .45, .30), .02); champi(s, .13, .05, .11, .07, (.86, .53, .33), .02); champi(s, -.08, .10, .08, .05, (.74, .40, .30))
 P["champi_a"] = (s, dict(tris=420, px=256))
-s = Sculpt(); champi(s, 0, 0, .42, .20, (.58, .80, .20), -.03); champi(s, .20, .06, .22, .11, (.50, .75, .20), .03)
+s = Sculpt(); champi(s, 0, 0, .42, .20, (.85, .66, .32), -.03); champi(s, .20, .06, .22, .11, (.90, .73, .40), .03)
 P["champi_b"] = (s, dict(tris=420, px=256))
 s = Sculpt()
 for i in range(7):
     a = i / 7 * math.tau + .3; c, d = math.cos(a), math.sin(a); L = .24 + .07 * (i % 3)
     pts = [(0, 0, 0), (c * L * .4, L * .75, d * L * .4), (c * L * .8, L * .9, d * L * .8), (c * L * 1.15, L * .62, d * L * 1.15)]
-    s.path(pts, [.012, .026, .022, .005], (.24, .42, .16), "peau", k=.01)
+    s.path(pts, [.012, .026, .022, .005], (.50, .58, .30), "peau", k=.01)
 P["fougere"] = (s, dict(tris=380, px=128))
 
 

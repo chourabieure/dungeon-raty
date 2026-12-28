@@ -1,7 +1,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 import math, numpy as np
 from sculpt import Sculpt, build_kit, rot
-BOIS = (.46, .30, .17); BD = (.31, .20, .12); FER = (.34, .35, .38); M = (.92, .92, .92); CUIR = (.40, .25, .14); PEAU = (.86, .66, .52); BR = (.47, .29, .22)
+BOIS = (.66, .47, .31); BD = (.51, .35, .25); FER = (.50, .48, .50); M = (.92, .92, .92); CUIR = (.58, .40, .27); PEAU = (.95, .79, .65); BR = (.68, .47, .38)
 P = {}
 # --- objets forgés : métal gris clair, teinté en jeu par la couleur du métal
 s = Sculpt().ball((0, .12, 0), (.155, .13, .155), M, "metal", k=0).cyl((0, .32, 0), .30, .12, sub=True).cyl((0, .19, 0), .130, .10, sub=True).ring((0, .20, 0), .142, .013, M, "metal")
@@ -34,7 +34,7 @@ s = Sculpt().box((0, .45, 0), (.80, .45, .62), BR, "pierre", r=.04).box((0, 1.25
 s.box((0, .98, .30), (.40, .26, .52), sub=True, r=.12).box((0, .74, .32), (.44, .035, .34), (.36, .36, .38), "pierre", r=.015)
 rg = np.random.default_rng(2)
 for i in range(26): s.ball((rg.uniform(-.34, .34), .79 + rg.uniform(0, .05), rg.uniform(-.08, .42)), rg.uniform(.045, .075), (1., .38 + rg.uniform(0, .2), .10) if i % 3 else (.12, .09, .08), "lueur" if i % 3 else "pierre", k=0)
-for i in range(9): a = math.pi * i / 8; s.box((math.cos(a) * .46, 1.00 + math.sin(a) * .30, .53), (.055, .085, .10), (.56, .53, .50), "pierre", r=.015, R=rot("z", math.degrees(a) - 90))
+for i in range(9): a = math.pi * i / 8; s.box((math.cos(a) * .46, 1.00 + math.sin(a) * .30, .53), (.055, .085, .10), (.74, .68, .60), "pierre", r=.015, R=rot("z", math.degrees(a) - 90))
 P["fourneau"] = (s, dict(tris=2200, px=512, res=190, rough=.014, freq=7))
 s = Sculpt().box((0, .56, 0), (.18, .022, .36), BOIS, "bois", r=.012).box((0, .78, .02), (.18, .022, .36), BOIS, "bois", r=.012, R=rot("x", 10))
 for i in range(4): s.box((0, .60 + i * .045, .02), (.165 - .012 * (i % 2), .020, .33 - .012 * (i % 2)), CUIR, "cuir", r=.018, k=.01, R=rot("x", 2.5 * i))
@@ -74,28 +74,28 @@ P["enseigne"] = (s, dict(tris=380, px=256, res=130))
 # --- clients : corps en cloche + têtes interchangeables, volontairement cartoons
 def corps(robe, ceinture, mat="tissu"):
     s = Sculpt().limb((0, .06, 0), (0, .78, 0), .27, .15, robe, mat, k=0).ball((0, .92, 0), (.21, .19, .15), robe, mat, k=.08).box((0, -.12, 0), (.5, .14, .5), sub=True, r=0).cyl((0, .66, 0), .185, .025, ceinture, "cuir", r=.01).ball((0, .66, -.18), (.03, .028, .02), (.85, .65, .3), "metal", k=0)
-    for g in (-1, 1): s.path([(g * .19, .98, 0), (g * .28, .78, -.02), (g * .20, .62, -.14)], [.075, .070, .065], robe, mat, k=.02).ball((g * .17, .60, -.17), .050, PEAU, k=.01); s.ball((g * .10, .03, -.16), (.08, .05, .13), (.24, .16, .10), "cuir", k=0)
+    for g in (-1, 1): s.path([(g * .19, .98, 0), (g * .28, .78, -.02), (g * .20, .62, -.14)], [.075, .070, .065], robe, mat, k=.02).ball((g * .17, .60, -.17), .050, PEAU, k=.01); s.ball((g * .10, .03, -.16), (.08, .05, .13), (.42, .29, .22), "cuir", k=0)
     return s
-P["client_a"] = (corps((.55, .22, .18), (.25, .16, .10)), dict(tris=620, px=256, rough=.010, freq=7)); P["client_b"] = (corps((.24, .30, .48), (.45, .33, .18)), dict(tris=620, px=256, rough=.010, freq=7, seed=4)); P["client_c"] = (corps((.36, .40, .24), (.22, .14, .09)), dict(tris=620, px=256, rough=.010, freq=7, seed=7))
+P["client_a"] = (corps((.74, .42, .34), (.42, .28, .21)), dict(tris=620, px=256, rough=.010, freq=7)); P["client_b"] = (corps((.44, .50, .63), (.62, .46, .30)), dict(tris=620, px=256, rough=.010, freq=7, seed=4)); P["client_c"] = (corps((.58, .60, .41), (.40, .27, .20)), dict(tris=620, px=256, rough=.010, freq=7, seed=7))
 
 
 def tete(peau, nez=1.0, yeux=.030):
     s = Sculpt().ball((0, .17, 0), (.145, .165, .145), peau).ball((0, .08, -.03), (.115, .09, .11), peau, k=.05).ball((0, .14, -.155), (.030 * nez, .036 * nez, .045 * nez), peau, k=.012)
     for g in (-1, 1): s.ball((g * .055, .20, -.122), yeux, (.97, .96, .92), "lisse", k=0).ball((g * .052, .198, -.124 - yeux * .72), yeux * .46, (.10, .07, .05), "lisse", k=0)
     s.ball((0, .065, -.128), (.045, .010, .014), (.45, .18, .16), k=.003); return s
-s = tete(PEAU, 1.6); RX = (.66, .32, .13)
+s = tete(PEAU, 1.6); RX = (.80, .47, .27)
 s.ball((0, .0, -.085), (.13, .16, .085), RX, "poil", k=.03).ball((0, -.13, -.09), (.075, .12, .055), RX, "poil", k=.05).ball((0, .30, .02), (.150, .07, .150), RX, "poil", k=.02)
 for g in (-1, 1): s.ball((g * .055, .245, -.130), (.045, .014, .018), RX, "poil", k=0).ball((g * .045, .095, -.150), (.05, .02, .025), RX, "poil", k=.01)
 P["tete_nain"] = (s, dict(tris=900, px=256, res=130))
-s = tete((.92, .78, .66), .8); BL = (.86, .74, .42)
+s = tete((.92, .78, .66), .8); BL = (.94, .84, .56)
 s.ball((0, .24, .035), (.160, .150, .150), BL, "poil", k=.01).ball((0, .02, .10), (.13, .24, .07), BL, "poil", k=.05)
 for g in (-1, 1): s.limb((g * .13, .16, .0), (g * .29, .23, .05), .034, .006, (.92, .78, .66), k=.02)
 P["tete_elfe"] = (s, dict(tris=900, px=256, res=130))
-s = tete((.45, .56, .32), 1.2, .025)
-for g in (-1, 1): s.limb((g * .058, .055, -.115), (g * .070, .125, -.150), .015, .004, (.92, .86, .66), "os", k=0).limb((g * .13, .17, .0), (g * .21, .19, .03), .035, .012, (.45, .56, .32), k=.02).ball((g * .055, .240, -.118), (.050, .018, .03), (.38, .48, .27), k=.01)
-s.limb((0, .32, .0), (0, .42, .06), .05, .02, (.12, .09, .08), "poil", k=.01)
+s = tete((.62, .69, .47), 1.2, .025)
+for g in (-1, 1): s.limb((g * .058, .055, -.115), (g * .070, .125, -.150), .015, .004, (.92, .86, .66), "os", k=0).limb((g * .13, .17, .0), (g * .21, .19, .03), .035, .012, (.62, .69, .47), k=.02).ball((g * .055, .240, -.118), (.050, .018, .03), (.50, .56, .38), k=.01)
+s.limb((0, .32, .0), (0, .42, .06), .05, .02, (.28, .20, .20), "poil", k=.01)
 P["tete_orc"] = (s, dict(tris=900, px=256, res=130))
-s = tete(PEAU, 1.3); MG = (.36, .24, .50)
+s = tete(PEAU, 1.3); MG = (.52, .42, .60)
 s.cyl((0, .285, 0), .27, .012, MG, "tissu", r=.01).path([(0, .28, 0), (.02, .46, .02), (.10, .60, .06)], [.150, .085, .02], MG, "tissu", k=.02).ring((0, .30, 0), .148, .014, (.85, .65, .30), "metal").ball((0, -.03, -.09), (.10, .19, .06), (.88, .88, .86), "poil", k=.03)
 for g in (-1, 1): s.ring((g * .055, .20, -.150), .038, .006, (.85, .65, .30), "metal", R=rot("x", 90))
 P["tete_mage"] = (s, dict(tris=1000, px=256, res=140))

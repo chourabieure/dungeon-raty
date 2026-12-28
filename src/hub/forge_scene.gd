@@ -49,25 +49,19 @@ func _ready() -> void:
 func _environment() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.55, 0.68, 0.85) * 1.4
+	env.background_color = Color(0.93, 0.93, 0.84)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.50, 0.42, 0.36)
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.5
-	env.volumetric_fog_density = 0.018
-	env.volumetric_fog_albedo = Color(0.85, 0.75, 0.62)
+	env.ambient_light_color = Color(0.46, 0.40, 0.44)
+	env.ambient_light_energy = 1.0
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.volumetric_fog_density = 0.010
+	env.volumetric_fog_albedo = Color(0.92, 0.86, 0.74)
 	env.volumetric_fog_length = 18.0
-	env.volumetric_fog_anisotropy = 0.35
+	env.volumetric_fog_anisotropy = 0.3
 	env.fog_density = 0.0
-	env.ssao_radius = 0.7
-	env.ssao_intensity = 1.6
-	env.glow_intensity = 0.7
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.05
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.05
+	env.glow_intensity = 0.3
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.0
 	Settings.tune(env)
 	Events.settings_changed.connect(func() -> void: Settings.tune(env))
 	var we := WorldEnvironment.new()
@@ -86,7 +80,6 @@ func _house() -> void:
 		m.shader = load("res://shaders/maison.gdshader")
 		var stem := "humide_mur" if n == "roche" else "maison_" + n
 		m.set_shader_parameter("tex_a", load("res://assets/textures/%s_a.webp" % stem))
-		m.set_shader_parameter("tex_n", load("res://assets/textures/%s_n.webp" % stem))
 		m.set_shader_parameter("lm_jour", load("res://assets/textures/maison_lm_jour.webp"))
 		m.set_shader_parameter("lm_feu", load("res://assets/textures/maison_lm_feu.webp"))
 		mats[n] = m
@@ -134,19 +127,19 @@ func _solid(m: Node3D, box: AABB) -> void:
 
 
 func _lights() -> void:
-	_fire_light = Flicker.make(self, Vector3(-3.2, 1.15, -2.35), Color(1.0, 0.48, 0.18), 3.0, 7.0, 1.6)
-	var fl := Camp.flames(0.26, 26)
-	fl.position = Vector3(-3.2, 0.98, -3.0)
+	_fire_light = Flicker.make(self, Vector3(-3.2, 1.15, -2.35), Color(1.0, 0.72, 0.45), 1.9, 7.0, 1.0)
+	var fl := Camp.flames(0.22)
+	fl.position = Vector3(-3.2, 0.80, -2.95)
 	add_child(fl)
 	for p: Vector3 in [Vector3(1.5, 2.15, -1.4), Vector3(3.8, 2.3, 1.6), Vector3(-1.2, 2.2, 1.2), Vector3(-5.6, -1.0, 1.0), Vector3(-0.5, -1.0, -1.4)]:
 		var lan := Assets.node("gobelin", "lanterne", self, p + Vector3.UP * 0.14)
 		lan.scale = Vector3.ONE * 1.3
-		Flicker.make(self, p, Color(1.0, 0.68, 0.38), 1.3, 5.0, 0.8).set_meta("s", false)
+		Flicker.make(self, p, Color(1.0, 0.84, 0.62), 1.1, 5.0, 0.8).set_meta("s", false)
 	# Jour par la porte et les fenêtres : visible dans la poussière.
 	for d: Array in [[Vector3(6.9, 2.2, 0), Vector3(3.0, 0.2, -0.3), 34.0], [Vector3(6.9, 2.6, 2.4), Vector3(3.6, 0.1, 1.6), 24.0], [Vector3(3.7, 2.9, -5.0), Vector3(3.5, 0.2, -1.5), 24.0]]:
 		var s := SpotLight3D.new()
-		s.light_color = Color(0.75, 0.86, 1.0)
-		s.light_energy = 5.0
+		s.light_color = Color(1.0, 0.97, 0.88)
+		s.light_energy = 3.0
 		s.light_volumetric_fog_energy = 5.0
 		s.spot_range = 8.5
 		s.spot_angle = d[2]
@@ -156,7 +149,7 @@ func _lights() -> void:
 		LightBudget.register(s)
 	var g := OmniLight3D.new()
 	g.position = Vector3(-3.0, -2.0, -5.0)
-	g.light_color = Color(0.25, 0.85, 0.75)
+	g.light_color = Color(0.72, 0.86, 0.66)
 	g.light_energy = 1.4
 	g.omni_range = 4.5
 	g.light_volumetric_fog_energy = 5.0
@@ -218,5 +211,5 @@ func _process(_d: float) -> void:
 			p.rotation.y = sin(Time.get_ticks_msec() * 0.0005) * 0.6
 	var t := Time.get_ticks_msec() * 0.001
 	fire = lerpf(fire, 1.0, 0.02)
-	_fire_light.base = 3.0 * fire
+	_fire_light.base = 1.9 * fire
 	RenderingServer.global_shader_parameter_set("forge_feu", fire * (0.88 + 0.07 * sin(t * 9.0) + 0.06 * sin(t * 15.7) + 0.04 * sin(t * 29.0)))

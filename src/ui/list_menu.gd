@@ -42,10 +42,10 @@ func _ready() -> void:
 	_panel.add_child(v)
 	var h := HBoxContainer.new()
 	v.add_child(h)
-	_title = UiTheme.label("", 42, UiTheme.GOLD, UiTheme.title_font)
+	_title = UiTheme.label("", 42, UiTheme.RUST, UiTheme.title_font)
 	_title.size_flags_horizontal = SIZE_EXPAND_FILL
 	h.add_child(_title)
-	_money = UiTheme.label("", 26, UiTheme.GOLD, UiTheme.bold_font)
+	_money = UiTheme.label("", 26, UiTheme.RUST, UiTheme.bold_font)
 	h.add_child(_money)
 	_sub = UiTheme.label("", 20, UiTheme.DIM)
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -89,7 +89,7 @@ func refresh() -> void:
 		c.queue_free()
 	_tabs.visible = tabs.size() > 1
 	for i in tabs.size():
-		var b := UiTheme.label(tabs[i], 22, UiTheme.GOLD if i == tab else UiTheme.DIM, UiTheme.bold_font)
+		var b := UiTheme.label(tabs[i], 22, UiTheme.RUST if i == tab else UiTheme.DIM, UiTheme.bold_font)
 		b.mouse_filter = MOUSE_FILTER_STOP
 		b.gui_input.connect(func(e: InputEvent) -> void:
 			if e is InputEventMouseButton and e.pressed:
@@ -119,13 +119,13 @@ func _make_row(r: Dictionary, i: int) -> Button:
 	h.mouse_filter = MOUSE_FILTER_IGNORE
 	b.add_child(h)
 	var off: bool = r.get("off", false)
-	var l := UiTheme.label(r.text, 22, UiTheme.DIM if off else r.get("color", UiTheme.INK))
+	var l := UiTheme.label(r.text, 22, UiTheme.DIM if off else UiTheme.on_paper(r.get("color", UiTheme.INK)))
 	l.size_flags_horizontal = SIZE_EXPAND_FILL
 	l.size_flags_vertical = SIZE_SHRINK_CENTER
 	l.clip_text = true
 	h.add_child(l)
 	if r.has("right"):
-		var k := UiTheme.label(("‹ %s ›" if r.has("adjust") else "%s") % r.right, 21, UiTheme.DIM if off else r.get("rcolor", UiTheme.GOLD), UiTheme.bold_font)
+		var k := UiTheme.label(("‹ %s ›" if r.has("adjust") else "%s") % r.right, 21, UiTheme.DIM if off else UiTheme.on_paper(r.get("rcolor", UiTheme.RUST)), UiTheme.bold_font)
 		k.size_flags_vertical = SIZE_SHRINK_CENTER
 		h.add_child(k)
 	b.focus_entered.connect(func() -> void:

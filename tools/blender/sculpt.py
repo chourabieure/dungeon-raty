@@ -134,29 +134,27 @@ def noise3(P, seed=0):
     return map_coordinates(T, (P.reshape(-1, 3).T + 7.3) % 32, order=1, mode="grid-wrap").reshape(s)
 
 
+ENCRE = V(.16, .10, .10)
+
+
 def detail(P, C, M, kinds, curv, seed):
-    n1 = noise3(P * 14, seed + 2)[:, None]; n2 = noise3(P * 55, seed + 3)[:, None]
-    edge = np.clip(curv, 0, 1)[:, None]; pit = np.clip(-curv, 0, 1)[:, None]
-    out = C.copy()
+    """Peinture à la main : aplats, une touche d'ombre et une de lumière, quelques traits d'encre. Aucun bruit photo."""
+    st = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1)[:, None]
+    n1 = noise3(P * 9, seed + 2); lav = noise3(P * 3.5, seed + 4)
+    out = C * (1 + .05 * np.sign(lav)[:, None] * st(.12, .16, np.abs(lav)))  # deux passages de lavis
+    # Lumière peinte par le haut, ombre teintée violet par le bas des formes (indépendant des lampes, très léger).
+    edge = st(.34, .44, curv); pit = st(.40, .62, -curv)
+    out = out * (1 + .22 * edge); out = out * (1 - .80 * pit) + ENCRE * .80 * pit
+    vie = st(-.25, .35, n1)
     for kind in np.unique(kinds):
-        m = kinds == kind; c = C[m]; a, b, e, p = n1[m], n2[m], edge[m], pit[m]
-        if kind == "bois":
-            q = P[m] * V(70, 7, 70); g = noise3(q, 9)[:, None]
-            c = c * (1 + 0.28 * g + 0.08 * a) * (1 + 0.45 * e) * (1 - 0.45 * p)
-        elif kind == "metal":
-            c = c * (1 + 0.14 * a + 0.06 * b) * (1 + 0.55 * e) * (1 - 0.5 * p)
-            M[m, 0] = np.clip(M[m, 0] + 0.16 * a[:, 0] + 0.08 * b[:, 0] - 0.12 * e[:, 0] + 0.25 * p[:, 0], 0.15, 1)
-        elif kind == "pierre":
-            c = c * (1 + 0.22 * a + 0.16 * b) * (1 + 0.4 * e) * (1 - 0.5 * p)
-        elif kind == "tissu":
-            w = np.sin(P[m] * 520).sum(-1)[:, None] * 0.04
-            c = c * (1 + 0.12 * a + w) * (1 + 0.2 * e) * (1 - 0.45 * p)
-        elif kind == "poil":
-            q = P[m] * V(160, 160, 30); g = noise3(q, 11)[:, None]
-            c = c * (1 + 0.32 * g + 0.12 * a) * (1 - 0.35 * p)
-        elif kind == "peau":
-            c = c * (1 + 0.13 * a + 0.08 * b) * (1 + 0.14 * e) * (1 - 0.35 * p)
-        out[m] = c
+        m = kinds == kind; p = P[m]
+        if kind == "bois": ligne = st(.60, .68, noise3(p * V(60, 5, 60), 9))
+        elif kind == "poil": ligne = st(.66, .74, noise3(p * V(75, 75, 13), 11))
+        elif kind == "metal": ligne = 0 * p[:, :1]; f = noise3(p * V(9, 16, 9) + p[:, 1:2] * 7, seed + 6); out[m] = out[m] * (1 + .30 * st(.20, .26, f) - .24 * st(.14, .20, -f))
+        elif kind == "pierre": ligne = st(.90, .96, 1 - np.abs(noise3(p * 11, seed + 7)) * 2.6) * st(.0, .2, noise3(p * 6, seed + 8)) * .8
+        elif kind == "tissu": ligne = st(.72, .80, noise3(p * V(34, 7, 34), 12)) * .7
+        else: ligne = 0 * p[:, :1]
+        ligne = ligne * vie[m] * .62; out[m] = out[m] * (1 - ligne) + out[m] * V(.42, .36, .42) * ligne
     return out, M
 
 
@@ -216,7 +214,7 @@ def bake_part(name, data, tris, px, cage=0.02):
     b = sc.render.bake; b.use_selected_to_active = True; b.cage_extrusion = size * cage; b.max_ray_distance = size * cage * 2.5; b.margin = max(4, px // 64)
     out = {}
     mats = {"a": emit_material("a", "col"), "m": emit_material("m", "orm"), "n": diffuse_material(), "o": diffuse_material()}
-    for key, typ, spp in (("a", "EMIT", 4), ("m", "EMIT", 1), ("n", "NORMAL", 4), ("o", "AO", 24)):
+    for key, typ, spp in (("a", "EMIT", 8), ("m", "EMIT", 1), ("n", "NORMAL", 4), ("o", "AO", 48)):
         hi.data.materials.clear(); hi.data.materials.append(mats[key]); sc.cycles.samples = spp
         sc.world.light_settings.distance = size * 0.5
         bpy.ops.object.bake(type=typ)
@@ -250,7 +248,10 @@ def build_kit(kit, parts, atlas=2048):
         data = sc.mesh(o.get("res", 110), o.get("rough", 0), o.get("freq", 6), o.get("facet", 0), o.get("seed", 0))
         lo, im = bake_part(name, data, o.get("tris", 500), px)
         ao = np.clip(im["o"][..., :1] * 1.05, 0, 1); sl = (slice(y, y + px), slice(x, x + px))
-        A[sl] = im["a"] * (0.45 + 0.55 * ao); O[sl] = np.concatenate([ao, im["m"][..., :1], im["m"][..., 1:2]], -1)
+        # L'occlusion devient un aplat d'ombre violette à bord net.
+        aob = gaussian_filter(ao[..., 0], px / 110)[..., None]; om = np.clip((aob - .42) / .07, 0, 1)
+        # Les yeux et la gelée restent purs ; les membranes fines aussi (ao=0).
+        om = np.maximum(om, (im["m"][..., :1] < .32) * 1.0) if o.get("ao", 1) else om * 0 + 1; A[sl] = im["a"] * (V(.66, .58, .68) * (1 - om) + om); O[sl] = np.concatenate([ao, im["m"][..., :1], im["m"][..., 1:2]], -1)
         Nn[sl] = im["n"]; E[sl] = im["a"] * im["m"][..., 2:3]
         uv = lo.data.uv_layers[0].data; b = np.empty(len(uv) * 2, np.float32); uv.foreach_get("uv", b); b = b.reshape(-1, 2)
         b = (b * px + V(x, y)) / atlas; uv.foreach_set("uv", b.ravel()); x += px

@@ -69,6 +69,9 @@ func _jelly() -> ShaderMaterial:
 	if _jelly_mat == null:
 		_jelly_mat = ShaderMaterial.new()
 		_jelly_mat.shader = load("res://shaders/gelee.gdshader")
+		var ink := ShaderMaterial.new()
+		ink.shader = load("res://shaders/contour.gdshader")
+		_jelly_mat.next_pass = ink
 	return _jelly_mat
 
 

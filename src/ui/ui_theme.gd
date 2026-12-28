@@ -1,14 +1,16 @@
 class_name UiTheme
 extends RefCounted
-## Thème unique : bois sombre, parchemin, cuivre.
+## Thème unique : page de carnet, papier crème et encre brune. LIGHT/GOLD servent au HUD, posé sur l'image.
 
-const INK := Color(0.93, 0.87, 0.74)
-const DIM := Color(0.66, 0.59, 0.49)
-const GOLD := Color(1.0, 0.77, 0.34)
-const PANEL := Color(0.085, 0.062, 0.050, 0.95)
-const LINE := Color(0.42, 0.29, 0.17)
-const BAD := Color(0.95, 0.45, 0.35)
-const GOOD := Color(0.62, 0.88, 0.48)
+const INK := Color(0.20, 0.125, 0.11)
+const DIM := Color(0.48, 0.39, 0.33)
+const RUST := Color(0.68, 0.29, 0.15)
+const LIGHT := Color(0.98, 0.94, 0.84)
+const GOLD := Color(1.0, 0.82, 0.42)
+const PANEL := Color(0.945, 0.895, 0.775, 0.985)
+const LINE := Color(0.20, 0.125, 0.11)
+const BAD := Color(0.98, 0.50, 0.38)
+const GOOD := Color(0.76, 0.90, 0.52)
 
 static var title_font: Font
 static var text_font: Font
@@ -36,17 +38,17 @@ static func theme() -> Theme:
 	t.default_font = text_font
 	t.default_font_size = 22
 	t.set_color("font_color", "Label", INK)
-	t.set_stylebox("panel", "PanelContainer", box(PANEL, LINE, 2, 8, 26))
+	t.set_stylebox("panel", "PanelContainer", box(PANEL, LINE, 3, 3, 28))
 	for c: String in ["Button"]:
-		t.set_stylebox("normal", c, box(Color(0.15, 0.108, 0.082), Color(0.27, 0.19, 0.125), 1, 5, 11))
-		t.set_stylebox("hover", c, box(Color(0.21, 0.150, 0.108), LINE, 1, 5, 11))
-		t.set_stylebox("pressed", c, box(Color(0.30, 0.20, 0.11), GOLD, 2, 5, 11))
-		t.set_stylebox("disabled", c, box(Color(0.10, 0.075, 0.062), Color(0.18, 0.135, 0.10), 1, 5, 11))
-		var f := box(Color(0.34, 0.215, 0.10), GOLD, 2, 5, 11)
+		t.set_stylebox("normal", c, box(Color(0.90, 0.835, 0.695), Color(0.62, 0.52, 0.42), 1, 3, 11))
+		t.set_stylebox("hover", c, box(Color(0.965, 0.90, 0.74), LINE, 2, 3, 11))
+		t.set_stylebox("pressed", c, box(Color(0.95, 0.76, 0.48), LINE, 2, 3, 11))
+		t.set_stylebox("disabled", c, box(Color(0.90, 0.85, 0.74), Color(0.75, 0.67, 0.56), 1, 3, 11))
+		var f := box(Color(0.98, 0.82, 0.54), LINE, 3, 3, 11)
 		t.set_stylebox("focus", c, f)
 		t.set_color("font_color", c, INK)
 		t.set_color("font_hover_color", c, INK)
-		t.set_color("font_focus_color", c, Color(1, 0.95, 0.82))
+		t.set_color("font_focus_color", c, INK)
 		t.set_color("font_disabled_color", c, DIM)
 	_theme = t
 	return t
@@ -60,3 +62,9 @@ static func label(text: String, size := 22, color := INK, font: Font = null) -> 
 	if font:
 		l.add_theme_font_override("font", font)
 	return l
+
+
+## Assombrit une couleur vive pour qu'elle reste lisible sur le papier.
+static func on_paper(c: Color) -> Color:
+	var l := c.get_luminance()
+	return c.darkened(clampf((l - 0.22) * 0.95, 0.0, 0.7))

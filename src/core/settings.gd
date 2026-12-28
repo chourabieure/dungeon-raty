@@ -5,10 +5,10 @@ const PATH := "user://settings.cfg"
 const QUALITY_NAMES := ["Patate", "Moyen", "Haut", "Ultra"]
 ## Chaque ligne = un préréglage. `view` = distance d'affichage de la grotte en chunks.
 const PRESETS := [
-	{"scale": 0.67, "fsr2": false, "vfog": false, "vsize": 48, "ssao": false, "ssil": false, "glow": true, "shadows": 1, "lights": 6, "view": 3, "decor": 0.4, "atlas": 1024},
-	{"scale": 0.77, "fsr2": true, "vfog": true, "vsize": 48, "ssao": true, "ssil": false, "glow": true, "shadows": 2, "lights": 10, "view": 4, "decor": 0.7, "atlas": 2048},
-	{"scale": 1.0, "fsr2": true, "vfog": true, "vsize": 80, "ssao": true, "ssil": false, "glow": true, "shadows": 4, "lights": 16, "view": 5, "decor": 1.0, "atlas": 4096},
-	{"scale": 1.0, "fsr2": true, "vfog": true, "vsize": 128, "ssao": true, "ssil": true, "glow": true, "shadows": 8, "lights": 24, "view": 6, "decor": 1.0, "atlas": 4096},
+	{"scale": 0.67, "vfog": false, "vsize": 48, "glow": true, "shadows": 1, "lights": 6, "view": 3, "decor": 0.4, "atlas": 1024},
+	{"scale": 0.77, "vfog": true, "vsize": 48, "glow": true, "shadows": 2, "lights": 10, "view": 4, "decor": 0.7, "atlas": 2048},
+	{"scale": 1.0, "vfog": true, "vsize": 80, "glow": true, "shadows": 4, "lights": 16, "view": 5, "decor": 1.0, "atlas": 4096},
+	{"scale": 1.0, "vfog": true, "vsize": 128, "glow": true, "shadows": 8, "lights": 24, "view": 6, "decor": 1.0, "atlas": 4096},
 ]
 
 var quality := 2
@@ -52,7 +52,7 @@ func preset() -> Dictionary:
 func apply() -> void:
 	var p := preset()
 	var vp := get_viewport()
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if p.fsr2 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if p.scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = p.scale
 	vp.positional_shadow_atlas_size = p.atlas
 	RenderingServer.environment_set_volumetric_fog_volume_size(p.vsize, 64)
@@ -68,6 +68,4 @@ func tune(env: Environment) -> void:
 	var p := preset()
 	env.volumetric_fog_enabled = p.vfog
 	env.fog_enabled = not p.vfog
-	env.ssao_enabled = p.ssao
-	env.ssil_enabled = p.ssil
 	env.glow_enabled = p.glow

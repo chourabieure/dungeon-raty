@@ -1,7 +1,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 import math, numpy as np
 from sculpt import Sculpt, build_kit, rot
-VERT = (.44, .60, .25); VERT2 = (.36, .50, .20); ONGLE = (.75, .70, .48); CUIR = (.40, .25, .14); CUIR2 = (.28, .17, .10); BOIS = (.48, .31, .17); FER = (.52, .53, .56); LAITON = (.80, .60, .28)
+VERT = (.62, .69, .40); VERT2 = (.55, .60, .34); ONGLE = (.88, .82, .64); CUIR = (.58, .40, .27); CUIR2 = (.42, .28, .21); BOIS = (.66, .47, .30); FER = (.58, .56, .57); LAITON = (.86, .68, .36)
 P = {}
 
 
@@ -32,13 +32,13 @@ P["arme"] = (s, dict(tris=700, px=512, res=200))
 s = Sculpt().limb((0, -.10, 0), (0, .24, 0), .017, .019, BOIS, "bois", k=0).box((0, .27, -.01), (.042, .045, .085), (.72, .72, .75), "metal", r=.010).box((0, .27, .0), (.046, .049, .022), (.5, .5, .52), "metal", r=.006).ring((0, .216, 0), .021, .006, CUIR, "cuir")
 P["marteau"] = (s, dict(tris=500, px=256, res=140))
 s = Sculpt()
-s.ring((0, 0, 0), .035, .006, FER, "fer", R=rot("x", 90)).cyl((0, -.055, 0), .050, .012, FER, "fer", taper=-.5).cyl((0, -.215, 0), .058, .014, FER, "fer").ball((0, -.14, 0), (.046, .062, .046), (1., .72, .30), "lueur", k=0)
+s.ring((0, 0, 0), .035, .006, FER, "fer", R=rot("x", 90)).cyl((0, -.055, 0), .050, .012, FER, "fer", taper=-.5).cyl((0, -.215, 0), .058, .014, FER, "fer").ball((0, -.14, 0), (.046, .062, .046), (1., .84, .48), "lueur", k=0)
 for i in range(4): a = i * math.pi / 2 + .785; s.limb((math.cos(a) * .052, -.06, math.sin(a) * .052), (math.cos(a) * .054, -.21, math.sin(a) * .054), .0055, .0055, FER, "fer", k=0)
 P["lanterne"] = (s, dict(tris=700, px=256, res=130))
 s = Sculpt()
 for g in (-1, 1): s.path([(g * .030, -.20, 0), (g * .010, .0, 0), (-g * .022, .12, 0), (-g * .008, .22, 0)], [.009, .010, .010, .008], (.42, .42, .45), "fer", k=.002)
 P["pince"] = (s, dict(tris=360, px=128, res=130))
-s = Sculpt().ball((0, 0, 0), .055, (.62, .16, .12), "tissu", k=0).cyl((0, .055, 0), .020, .014, CUIR2, "cuir").limb((0, .06, 0), (.02, .11, .01), .005, .004, (.8, .7, .5), "tissu", k=0).ring((0, 0, 0), .055, .006, LAITON, "metal")
+s = Sculpt().ball((0, 0, 0), .055, (.74, .30, .24), "tissu", k=0).cyl((0, .055, 0), .020, .014, CUIR2, "cuir").limb((0, .06, 0), (.02, .11, .01), .005, .004, (.8, .7, .5), "tissu", k=0).ring((0, 0, 0), .055, .006, LAITON, "metal")
 P["bombe"] = (s, dict(tris=300, px=128, res=80))
 s = Sculpt().ball((0, 0, 0), (.062, .042, .050), (.70, .46, .22), "peau", k=.01).ball((.02, .03, .0), (.035, .022, .03), (.86, .72, .34), "peau", k=.01)
 P["ration"] = (s, dict(tris=160, px=128, rough=.006, freq=14, res=70))

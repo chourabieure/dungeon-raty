@@ -45,31 +45,25 @@ func _ready() -> void:
 func _environment(data: Dictionary) -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = data.fog * 0.02
+	env.background_color = data.fog * 0.35
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = data.ambient
-	env.ambient_light_energy = 0.8
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.6
-	env.volumetric_fog_density = 0.06
+	env.ambient_light_energy = 1.0
+	# Rendu d'illustration : pas de courbe photo, ombres lisibles et colorées, brume pâle.
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.volumetric_fog_density = 0.028
 	env.volumetric_fog_albedo = data.fog
-	env.volumetric_fog_emission = data.glow
-	env.volumetric_fog_emission_energy = 0.012
-	env.volumetric_fog_anisotropy = 0.45
+	env.volumetric_fog_emission = data.fog
+	env.volumetric_fog_emission_energy = 0.05
+	env.volumetric_fog_anisotropy = 0.3
 	env.volumetric_fog_length = 36.0
 	env.volumetric_fog_detail_spread = 1.6
-	env.volumetric_fog_ambient_inject = 0.25
-	env.fog_light_color = data.fog * 0.25
-	env.fog_density = 0.055
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 2.2
-	env.ssao_light_affect = 0.15
-	env.glow_intensity = 0.65
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.1
-	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.12
+	env.volumetric_fog_ambient_inject = 0.3
+	env.fog_light_color = data.fog * 0.6
+	env.fog_density = 0.035
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.0
 	Settings.tune(env)
 	Events.settings_changed.connect(func() -> void: Settings.tune(env))
 	var we := WorldEnvironment.new()
@@ -143,10 +137,10 @@ func _torch(l: CaveLayout, r: Dictionary) -> void:
 		var out := Vector3(hit.normal.x, 0, hit.normal.z).normalized()
 		t.basis = Basis(Vector3.UP.cross(out).normalized(), 0.38)
 		var tip := p + t.basis.y * 0.26
-		var f := Camp.flames(0.11, 14)
-		f.position = tip
+		var f := Camp.flames(0.13)
+		f.position = tip - Vector3.UP * 0.04
 		add_child(f)
-		Flicker.make(self, tip + Vector3.UP * 0.12 + out * 0.1, Color(1.0, 0.56, 0.24), 2.3, 8.0, 1.6)
+		Flicker.make(self, tip + Vector3.UP * 0.12 + out * 0.1, Color(1.0, 0.76, 0.50), 1.5, 7.5, 1.0)
 		return
 
 

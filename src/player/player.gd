@@ -102,12 +102,24 @@ func _ready() -> void:
 	cam.far = 90.0
 	cam.fov = Settings.fov
 	head.add_child(cam)
+	# Trait à l'encre : un quad plein écran devant la caméra.
+	var ink := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	var im := ShaderMaterial.new()
+	im.shader = load("res://shaders/encre.gdshader")
+	im.render_priority = 100
+	quad.material = im
+	ink.mesh = quad
+	ink.extra_cull_margin = 16384.0
+	ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ink.position.z = -1.0
+	cam.add_child(ink)
 	hands = Viewmodel.new()
 	hands.player = self
 	cam.add_child(hands)
 	lamp = OmniLight3D.new()
-	lamp.light_color = Color(1.0, 0.74, 0.44)
-	lamp.light_energy = 2.1
+	lamp.light_color = Color(1.0, 0.87, 0.68)
+	lamp.light_energy = 1.5
 	lamp.omni_attenuation = 1.25
 	lamp.shadow_enabled = true
 	lamp.shadow_bias = 0.04
@@ -117,8 +129,8 @@ func _ready() -> void:
 	# Les mains sont sur leur propre calque : la lanterne toute proche les brûlerait.
 	lamp.light_cull_mask = 0xFFFFF & ~2
 	var fill := OmniLight3D.new()
-	fill.light_color = Color(1.0, 0.80, 0.58)
-	fill.light_energy = 0.45
+	fill.light_color = Color(1.0, 0.93, 0.80)
+	fill.light_energy = 0.9
 	fill.omni_range = 1.6
 	fill.light_cull_mask = 2
 	fill.light_volumetric_fog_energy = 0.0
@@ -250,7 +262,7 @@ func _update_camera(delta: float) -> void:
 	cam.rotation = Vector3(_pitch + s * 0.06 * sin(t * 47.0), s * 0.05 * sin(t * 39.0 + 1.0), _tilt + s * 0.05 * sin(t * 43.0 + 2.0)) + _kick
 	var want := Settings.fov + (7.0 if _sprinting else 0.0) + (12.0 if _dash_t > 0.0 else 0.0) + (8.0 if _slide_t > 0.0 else 0.0)
 	cam.fov = lerpf(cam.fov, want, 1.0 - exp(-10.0 * delta))
-	lamp.light_energy = 2.1 * (1.0 + 0.07 * sin(t * 11.0) + 0.05 * sin(t * 23.0))
+	lamp.light_energy = 1.5 * (1.0 + 0.07 * sin(t * 11.0) + 0.05 * sin(t * 23.0))
 
 
 func _is_low() -> bool:

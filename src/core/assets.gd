@@ -12,12 +12,15 @@ static func material(kit: String, variant := "kit") -> ShaderMaterial:
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/%s.gdshader" % variant)
-		for t: String in ["a", "orm", "n", "e"]:
+		for t: String in ["a", "orm", "e"]:
 			var path := "res://assets/textures/kit_%s_%s.webp" % [kit, t]
 			if ResourceLoader.exists(path):
 				m.set_shader_parameter("tex_" + t, load(path))
-		if kit == "monstres":
-			m.set_shader_parameter("rim", 0.35)
+		# Contour encré plus épais sur ce qui vit et ce qu'on tient, comme un personnage posé sur un décor peint.
+		if kit == "monstres" or variant == "kit_main":
+			var ink := ShaderMaterial.new()
+			ink.shader = load("res://shaders/%s.gdshader" % ("contour_main" if variant == "kit_main" else "contour"))
+			m.next_pass = ink
 		_mats[key] = m
 	return _mats[key]
 

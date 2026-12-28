@@ -77,11 +77,11 @@ const MOBS := {
 
 ## Strates, de haut en bas.
 const STRATA := [
-	{"name": "Les Galeries humides", "sub": "Ça sent la cave. C'est la tienne.", "ores": {"bronze": 1.0, "fer": 0.12}, "mobs": {"rat": 1.0, "chauve_souris": 0.7}, "rooms": 9, "count": 13, "rock": "humide", "fog": Color(0.42, 0.50, 0.52), "ambient": Color(0.16, 0.19, 0.24), "glow": Color(0.25, 0.85, 0.75)},
-	{"name": "La Champignonnière", "sub": "Tout ici pousse, même ce qui ne devrait pas.", "ores": {"bronze": 0.5, "fer": 1.0}, "mobs": {"slime": 1.0, "rat": 0.7, "chauve_souris": 0.5}, "rooms": 11, "count": 17, "rock": "mousse", "fog": Color(0.34, 0.55, 0.42), "ambient": Color(0.12, 0.22, 0.18), "glow": Color(0.45, 0.95, 0.40)},
-	{"name": "L'Ossuaire", "sub": "Des mineurs. Beaucoup de mineurs.", "ores": {"fer": 0.6, "argent": 1.0}, "mobs": {"squelette": 1.0, "zombie": 0.35, "chauve_souris": 0.4}, "rooms": 12, "count": 19, "rock": "os", "fog": Color(0.55, 0.50, 0.42), "ambient": Color(0.20, 0.18, 0.17), "glow": Color(0.95, 0.80, 0.45)},
-	{"name": "Le Lac de cristal", "sub": "Même la lumière a froid.", "ores": {"argent": 0.6, "mithril": 1.0}, "mobs": {"squelette": 0.8, "slime": 0.8, "zombie": 0.6}, "rooms": 13, "count": 22, "rock": "cristal", "fog": Color(0.40, 0.50, 0.75), "ambient": Color(0.14, 0.18, 0.32), "glow": Color(0.45, 0.65, 1.0)},
-	{"name": "La Gueule de braise", "sub": "Quelque chose respire en dessous.", "ores": {"mithril": 0.6, "orichalque": 1.0}, "mobs": {"zombie": 1.0, "squelette": 1.0}, "rooms": 14, "count": 26, "rock": "braise", "fog": Color(0.70, 0.36, 0.22), "ambient": Color(0.28, 0.13, 0.10), "glow": Color(1.0, 0.42, 0.15)},
+	{"name": "Les Galeries humides", "sub": "Ça sent la cave. C'est la tienne.", "ores": {"bronze": 1.0, "fer": 0.12}, "mobs": {"rat": 1.0, "chauve_souris": 0.7}, "rooms": 9, "count": 13, "rock": "humide", "fog": Color(0.62, 0.62, 0.55), "ambient": Color(0.40, 0.37, 0.45), "glow": Color(0.72, 0.86, 0.66)},
+	{"name": "La Champignonnière", "sub": "Tout ici pousse, même ce qui ne devrait pas.", "ores": {"bronze": 0.5, "fer": 1.0}, "mobs": {"slime": 1.0, "rat": 0.7, "chauve_souris": 0.5}, "rooms": 11, "count": 17, "rock": "mousse", "fog": Color(0.62, 0.66, 0.46), "ambient": Color(0.43, 0.44, 0.40), "glow": Color(0.90, 0.88, 0.48)},
+	{"name": "L'Ossuaire", "sub": "Des mineurs. Beaucoup de mineurs.", "ores": {"fer": 0.6, "argent": 1.0}, "mobs": {"squelette": 1.0, "zombie": 0.35, "chauve_souris": 0.4}, "rooms": 12, "count": 19, "rock": "os", "fog": Color(0.72, 0.62, 0.48), "ambient": Color(0.43, 0.37, 0.38), "glow": Color(0.98, 0.82, 0.52)},
+	{"name": "Le Lac de cristal", "sub": "Même la lumière a froid.", "ores": {"argent": 0.6, "mithril": 1.0}, "mobs": {"squelette": 0.8, "slime": 0.8, "zombie": 0.6}, "rooms": 13, "count": 22, "rock": "cristal", "fog": Color(0.60, 0.66, 0.78), "ambient": Color(0.36, 0.38, 0.50), "glow": Color(0.66, 0.82, 0.96)},
+	{"name": "La Gueule de braise", "sub": "Quelque chose respire en dessous.", "ores": {"mithril": 0.6, "orichalque": 1.0}, "mobs": {"zombie": 1.0, "squelette": 1.0}, "rooms": 14, "count": 26, "rock": "braise", "fog": Color(0.74, 0.44, 0.32), "ambient": Color(0.44, 0.27, 0.29), "glow": Color(1.0, 0.52, 0.22)},
 ]
 ## Multiplicateur PV/dégâts des monstres par strate.
 const DEPTH_HP := [1.0, 1.3, 1.6, 2.2, 3.0]

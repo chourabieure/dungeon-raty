@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, diffuse_burley;
+render_mode cull_back;
 // Roche triplanaire. Deux textures par surface, tout est packé :
 //   *_a : albedo (rgb) + hauteur (a)
 //   *_n : normale xy, rugosité (b), émission (a)
@@ -10,10 +10,10 @@ uniform sampler2D mur_n : filter_linear_mipmap_anisotropic, repeat_enable, hint_
 uniform sampler2D sol_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform sampler2D sol_n : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform vec3 glow : source_color = vec3(1.0);
-uniform float glow_energy = 2.2;
+uniform float glow_energy = 1.0;
 uniform float tile_mur = 0.30;
 uniform float tile_sol = 0.42;
-uniform float bump = 1.0;
+uniform float bump = 0.35;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -30,7 +30,7 @@ vec3 unpack(vec2 xy) {
 
 void fragment() {
 	vec3 n = normalize(wnrm);
-	vec3 w = pow(abs(n), vec3(6.0));
+	vec3 w = pow(abs(n), vec3(14.0));
 	w /= w.x + w.y + w.z;
 	vec4 a = vec4(0.0);
 	vec4 m = vec4(0.0);
@@ -68,14 +68,16 @@ void fragment() {
 		vec3 k = unpack(t.xy);
 		nn += vec3(k.x, 0.0, k.y) * w.y;
 	}
-	// Grande variation peu coûteuse pour casser la répétition.
-	float macro = 0.82 + 0.22 * sin(wpos.x * 0.31 + sin(wpos.z * 0.23) * 1.7) * sin(wpos.y * 0.37 + wpos.z * 0.19);
-	float ao = COLOR.r;
-	ALBEDO = a.rgb * macro * mix(0.55, 1.0, ao);
+	// Lavis à grande échelle : casse la répétition, comme des passages d'aquarelle.
+	float macro = sin(wpos.x * 0.31 + sin(wpos.z * 0.23) * 1.7) * sin(wpos.y * 0.37 + wpos.z * 0.19);
+	vec3 lavis = mix(vec3(0.90, 0.90, 1.00), vec3(1.07, 1.02, 0.92), smoothstep(-0.35, 0.45, macro));
+	// L'occlusion bakée au sommet devient un aplat d'ombre dans les creux.
+	float creux = smoothstep(0.26, 0.40, COLOR.r) * 0.5 + smoothstep(0.52, 0.64, COLOR.r) * 0.5;
+	ALBEDO = a.rgb * lavis * mix(vec3(0.60, 0.55, 0.66), vec3(1.0), creux);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + nn), 0.0)).xyz);
-	ROUGHNESS = clamp(m.b, 0.08, 1.0);
-	SPECULAR = 0.4;
-	AO = ao;
-	AO_LIGHT_AFFECT = 0.35;
-	EMISSION = glow * m.a * m.a * glow_energy;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	EMISSION = glow * m.a * glow_energy;
 }
+
+#include "res://shaders/toon_light.gdshaderinc"
