@@ -85,6 +85,7 @@ func refresh() -> void:
 		furniture[b.id] = f
 		if player:
 			Fx.burst("poussiere", f.position + Vector3.UP * 0.2, Vector3.UP, Color(0.7, 0.64, 0.56))
+			_step_aside(b)
 	for id: int in furniture.keys():
 		if not seen.has(id):
 			furniture[id].queue_free()
@@ -95,6 +96,15 @@ func refresh() -> void:
 		Sfx.ui("fanfare", -3.0)
 		get_tree().call_group("titreur", "headline", Db.RANGS[r].name, "De nouveaux plans et plus de visiteurs")
 	_rank = r
+
+
+## Un ami vient de bâtir là où l'on se tenait : on se retrouve devant le meuble, pas dedans.
+func _step_aside(b: Dictionary) -> void:
+	if Db.BUILDS[b.type].get("passe", false) or Chantier.cell_at(player.position) not in Chantier.cells(b.type, b.x, b.z, b.rot):
+		return
+	var to := Chantier.front(b.type, b.x, b.z, b.rot)
+	if to:
+		player.place(Chantier.pos(to[0]) + Vector3.UP * 0.05, player._yaw)
 
 
 func refresh_shelf() -> void:

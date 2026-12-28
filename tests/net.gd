@@ -1,49 +1,9 @@
-extends Node
+extends "res://tests/net_base.gd"
 ## Deux vrais jeux reliés par le réseau local de la machine. Lancé par tests/net.sh : un hôte, un invité, puis l'invité qui revient.
-var G: Node
-var N: Node
-var S: Node
-var main: Variant
-var fails := 0
-var role := ""
 
-func ok(c: bool, what: String) -> void:
-	print("  ok  " if c else "  KO  ", role, " : ", what)
-	if not c: fails += 1
-
-func until(f: Callable, sec := 12.0) -> bool:
-	var t := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t < sec * 1000:
-		if f.call(): return true
-		await get_tree().process_frame
-	return f.call()
-
-func wait(sec: float) -> void:
-	await get_tree().create_timer(sec, true, false, true).timeout
-
-func ready_in(where: String) -> bool:
-	return await until(func() -> bool: return main.scene and not main._busy and N.place() == where and N.players[N.me()].pret, 25.0)
-
-## Étape franchie par l'un, attendue par l'autre.
-func mark(k: String) -> void: S.ask("etape", {"k": k})
-func reached(k: String, sec := 25.0) -> bool: return await until(func() -> bool: return S.read("etapes").has(k), sec)
-
-func go(where: String) -> void:
-	main._on_request("grotte" if where.begins_with("grotte") else "forge", {"stratum": where.get_slice(":", 1).to_int(), "alive": true})
-	ok(await ready_in(where), "entre dans " + where)
-
-func _ready() -> void:
-	role = OS.get_cmdline_user_args()[1]
-	var root := get_tree().root
-	await get_tree().process_frame
-	G = root.get_node("Game"); N = root.get_node("Net"); S = root.get_node("Shared")
-	S.declare("etapes", {}, false)
-	S.on("etape", func(_w: int, a: Dictionary) -> bool: S.patch("etapes", a.k, 1); return true)
-	main = load("res://scenes/main.tscn").instantiate(); root.add_child(main)
-	await until(func() -> bool: return main.menus.size() == 1)
+func play() -> void:
 	if role == "hote": await host()
 	else: await guest(role == "retour")
-	print("ÉCHECS ", role, " : ", fails); get_tree().quit(1 if fails else 0)
 
 func host() -> void:
 	G.reset("Monde de test"); G.seed_base = 42; G.money = 500; G.stock = {"bronze": 10}

@@ -2,6 +2,7 @@ class_name Customer
 extends Node3D
 ## Aventurier : arrive par une route, regarde un ou plusieurs objets, réagit au prix, paie et repart d'où il vient.
 ## `look` (graine), `entry`, la position et le texte suffisent à l'afficher ailleurs ; toute la décision est ici.
+## `puppet` : la décision se prend chez un autre joueur, on ne fait que suivre.
 
 enum State { ENTER, BROWSE, LOOK, TO_COUNTER, WAIT, LEAVE }
 
@@ -10,7 +11,13 @@ const SPEED := 2.3
 var shop: Shop
 var entry := "est"
 var look := 0
-var state := State.ENTER
+var num := 0
+var puppet := false
+var state := State.ENTER:
+	set(v):
+		state = v
+		if not puppet:
+			shop._publish(self)
 var slot := -1
 var item: Dictionary = {}
 var mood := 0
@@ -27,6 +34,8 @@ var _taste := 1.0
 var _looks := 2
 var _patience := 28.0
 var _lane := 0.0
+var _to := Vector3.ZERO
+var _to_yaw := 0.0
 
 
 func _ready() -> void:
@@ -53,13 +62,66 @@ func _ready() -> void:
 	_label.position.y = 1.75
 	_label.no_depth_test = true
 	add_child(_label)
-	_next()
+	_to = position
+	if not puppet:
+		_next()
 
 
-func say(text: String, color: Color) -> void:
+func say(text: String, color: Color, grunt := false) -> void:
+	shop._show("dit", [num, text, color, grunt])
+	if shop._by_num(num) == null:
+		show_text(text, color, grunt)
+
+
+func show_text(text: String, color: Color, grunt: bool) -> void:
+	if grunt:
+		Sfx.at("grogne", global_position + Vector3.UP, -8.0)
 	_label.text = text
 	_label.modulate = color
 	_label_t = 2.6
+
+
+func yaw() -> float:
+	return _body.rotation.y
+
+
+## Ce qu'il faut pour l'afficher ailleurs, et pour qu'un autre joueur prenne la suite.
+func sheet() -> Array:
+	return [num, entry, look, state, slot, item, mood, _seen, position]
+
+
+func read_sheet(a: Array) -> void:
+	if state != a[3]:
+		_t = 0.0
+	slot = a[4]
+	item = a[5]
+	mood = a[6]
+	_seen = a[7]
+	state = a[3]
+
+
+func follow(pos: Vector3, face: float) -> void:
+	_to = pos
+	_to_yaw = face
+
+
+## Le joueur qui le dirigeait est parti : on repart de son intention.
+func resume() -> void:
+	puppet = false
+	_path.clear()
+	match state:
+		State.BROWSE, State.LOOK:
+			var spot := shop.scene.slot_spot(slot)
+			if spot.is_empty() or not _walk(spot[0]):
+				_next()
+				return
+			_aim = spot[1]
+			state = State.BROWSE
+		State.TO_COUNTER, State.WAIT:
+			_walk(shop.counter_spot(self))
+			state = State.TO_COUNTER
+		_:
+			_leave()
 
 
 ## Suit les cases libres jusqu'à `goal` ; chacun marche un peu décalé, pour ne pas défiler en file indienne.
@@ -87,8 +149,8 @@ func _next() -> void:
 
 
 func _leave() -> void:
-	state = State.LEAVE
 	slot = -1
+	state = State.LEAVE
 	_walk(Chantier.pos(Chantier.entry_cell(entry)))
 
 
@@ -98,7 +160,11 @@ func _process(delta: float) -> void:
 	_label.visible = _label_t > 0.0
 	_label.position.y = 1.75 + 0.05 * sin(_t * 3.0)
 	var moving := false
-	if state == State.WAIT or (state == State.TO_COUNTER and _path.size() <= 1):
+	if puppet:
+		moving = position.distance_to(_to) > 0.05
+		position = position.lerp(_to, 1.0 - exp(-9.0 * delta))
+		_body.rotation.y = lerp_angle(_body.rotation.y, _to_yaw, 1.0 - exp(-9.0 * delta))
+	elif state == State.WAIT or (state == State.TO_COUNTER and _path.size() <= 1):
 		_path = [shop.counter_spot(self)]
 	if not _path.is_empty():
 		var to := _path[0] - position
@@ -117,6 +183,10 @@ func _process(delta: float) -> void:
 	_body.rotation.z = sin(_phase) * (0.08 if moving else 0.012)
 	_body.position.y = absf(sin(_phase)) * (0.05 if moving else 0.0)
 	_head.rotation.z = -sin(_phase + 0.6) * (0.10 if moving else 0.03)
+	if puppet:
+		if state == State.LOOK:
+			_head.rotation.x = 0.25 + sin(_t * 2.4) * 0.08
+		return
 	match state:
 		State.LOOK:
 			_face(_aim - position, delta)
@@ -128,7 +198,7 @@ func _process(delta: float) -> void:
 				_face(shop.counter_dir(), delta)
 			if _t > _patience:
 				say("Je n'ai pas toute la vie !", Color(1, 0.5, 0.4))
-				Shared.ask("client_prend", {"slot": slot, "it": item})
+				Shared.ask("client_repose", {"slot": slot})
 				_leave()
 
 
@@ -147,7 +217,6 @@ func _arrived() -> void:
 			say("%d or, c'est ça ?" % item.price, Color(1, 0.9, 0.6))
 		State.LEAVE:
 			shop.gone(self)
-			queue_free()
 
 
 func _judge() -> void:
@@ -166,15 +235,15 @@ func _judge() -> void:
 		say(["Une affaire !", "Je prends !"][1 - mood], Color(0.6, 1.0, 0.5) if mood else Color(1, 0.95, 0.7))
 		mem["ok"] = maxi(mem.get("ok", 0), it.price)
 		item = it
-		Shared.ask("client_prend", {"slot": slot, "it": null})
+		Shared.ask("client_prend", {"slot": slot})
 		Shared.ask("prix_vu", {"k": key, "mem": mem})
 		state = State.TO_COUNTER
 		if not _walk(shop.counter_spot(self)):
+			Shared.ask("client_repose", {"slot": slot})
 			_leave()
 	else:
-		say("Trop cher !" if ratio < 1.6 else "Tu rêves, gobelin !", Color(1, 0.6, 0.4))
+		say("Trop cher !" if ratio < 1.6 else "Tu rêves, gobelin !", Color(1, 0.6, 0.4), true)
 		mem["non"] = mini(mem.get("non", 999999), it.price)
-		Sfx.at("grogne", global_position + Vector3.UP, -8.0)
 		Shared.ask("prix_vu", {"k": key, "mem": mem})
 		_next()
 

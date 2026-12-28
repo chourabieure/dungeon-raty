@@ -5,7 +5,7 @@ extends Node
 ## Lire librement. Pour changer le monde, passer par les fonctions : elles demandent à l'hôte.
 
 const SHELF := 6
-const WORLD := {"money": 60, "day": 1, "stock": {}, "crafted": [], "shelf": [null, null, null, null, null, null], "price_memory": {}, "deepest": 0, "seed_base": 1, "chantier": {}}
+const WORLD := {"money": 60, "day": 1, "stock": {}, "crafted": [], "shelf": [null, null, null, null, null, null], "taken": {}, "price_memory": {}, "deepest": 0, "seed_base": 1, "chantier": {}}
 const PERSO := {"bag": {}, "pouch": {"ration": 2, "fagot": 1}, "chest": {}, "levels": {"pioche": 0, "arme": 0, "armure": 0, "sac": 0, "lanterne": 0, "bottes": 0}, "bestiary": {}, "codex": {}, "seen_intro": false}
 const AUTOSAVE := 20.0
 const PUSH_EVERY := 1.5
@@ -29,6 +29,10 @@ var crafted: Array:
 var shelf: Array:
 	get: return Shared.data.shelf
 	set(v): Shared.write("shelf", v)
+## Ce que les clients portent au comptoir : emplacement -> objet. Rien ne se perd si la forge se vide ou si le jeu s'arrête.
+var taken: Dictionary:
+	get: return Shared.data.taken
+	set(v): Shared.write("taken", v)
 ## Prix accepté/refusé par type : "epee/fer/2" -> {ok, non}
 var price_memory: Dictionary:
 	get: return Shared.data.price_memory
@@ -143,13 +147,23 @@ func _register() -> void:
 	# Un client prend l'objet en main, ou le repose.
 	Shared.on("client_prend", func(_w: int, a: Dictionary) -> bool:
 		var slot := int(a.slot)
-		if slot < 0 or slot >= shelf.size():
+		if slot < 0 or slot >= shelf.size() or shelf[slot] == null or taken.has(str(slot)):
 			return false
-		var it: Variant = a.get("it")
-		if it != null and (not _is_craft(it) or shelf[slot] != null):
-			return false
-		Shared.patch("shelf", slot, it)
+		Shared.patch("taken", str(slot), shelf[slot])
+		Shared.patch("shelf", slot, null)
 		return true)
+	Shared.on("client_repose", func(_w: int, a: Dictionary) -> bool: return _put_back(str(int(a.slot))))
+	Shared.on("vendu", func(_w: int, a: Dictionary) -> int:
+		var k := str(int(a.slot))
+		if not taken.has(k):
+			return 0
+		var n := int(taken[k].price) + clampi(int(a.pourboire), 0, ceili(taken[k].price * 0.1))
+		Shared.patch("taken", k, null)
+		Shared.add("money", [], n)
+		return n)
+	Net.place_opened.connect(func(where: String) -> void:
+		if where == "forge":
+			_put_all_back())
 	Shared.on("prix_vu", func(_w: int, a: Dictionary) -> bool:
 		Shared.patch("price_memory", str(a.k), a.mem)
 		return true)
@@ -174,6 +188,26 @@ static func _craft_of(it: Dictionary) -> Dictionary:
 	if Db.ITEMS.get(it.get("gem", ""), {}).has("gem"):
 		c.gem = it.gem
 	return c
+
+
+func _put_back(k: String) -> bool:
+	if not taken.has(k):
+		return false
+	var it: Dictionary = taken[k]
+	var slot := int(k)
+	Shared.patch("taken", k, null)
+	if slot < shelf.size() and shelf[slot] == null:
+		Shared.patch("shelf", slot, it)
+	else:
+		crafted.append(_craft_of(it))
+		crafted = crafted
+	return true
+
+
+## La forge était vide : plus aucun client n'y fait la queue.
+func _put_all_back() -> void:
+	for k: String in taken.keys():
+		_put_back(k)
 
 
 func _host_take_craft(it: Variant) -> bool:
@@ -446,6 +480,7 @@ func open_world(id: String) -> bool:
 	guests = d.joueurs
 	Shared.from_save(d.monde)
 	_repair()
+	_put_all_back()
 	_set_perso(guests.get(Net.uid, {}).get("perso", {}))
 	return true
 

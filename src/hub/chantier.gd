@@ -152,7 +152,7 @@ static func reserved(c: Vector2i) -> bool:
 
 static func fresh() -> Dictionary:
 	var st := {"dug": {}, "floors": {}, "built": [], "next": 1}
-	for b: Array in [["forge", -2, -3, 0], ["feu", 0, 0, 0], ["tente", -3, 1, 1], ["coffre", 1, -3, 0], ["comptoir", 2, 0, 1], ["etal", 2, 2, 2], ["provisions", 0, 2, 2]]:
+	for b: Array in [["forge", -2, -3, 0], ["feu", 0, 0, 0], ["tente", -3, 1, 1], ["coffre", 1, -3, 0], ["perso", -2, 2, 2], ["comptoir", 2, 0, 1], ["etal", 2, 2, 2], ["provisions", 0, 2, 2]]:
 		_place(st, b[0], b[1], b[2], b[3])
 	return st
 

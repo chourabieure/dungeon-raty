@@ -604,10 +604,15 @@ static func _waiting(_t: int, m: ListMenu) -> Dictionary:
 
 # --- Coffre personnel ---------------------------------------------------------------------------------------------------------
 
-## "epee/fer/2" -> {recipe, metal, quality}, ou {} pour un simple objet.
+## "epee/fer/2" ou "epee/fer/2/rubis" -> {recipe, metal, quality, gem}, ou {} pour un simple objet.
 static func _chest_craft(k: String) -> Dictionary:
 	var p := k.split("/")
-	return {"recipe": p[0], "metal": p[1], "quality": int(p[2])} if p.size() == 3 else {}
+	if p.size() < 3:
+		return {}
+	var it := {"recipe": p[0], "metal": p[1], "quality": int(p[2])}
+	if p.size() > 3:
+		it.gem = p[3]
+	return it
 
 
 static func _chest(t: int) -> Dictionary:
@@ -617,6 +622,8 @@ static func _chest(t: int) -> Dictionary:
 			var it := _chest_craft(k)
 			var f := item_fiche(k) if it.is_empty() else craft_fiche(it.recipe, it.metal, it.quality)
 			f.kicker = "Dans ton coffre : %d" % Game.chest[k]
+			if it.has("gem"):
+				f.note = _quality(it)
 			f.verb = "Reprendre"
 			var to_pouch: bool = it.is_empty() and Db.ITEMS.has(k) and (Db.ITEMS[k].has("use") or Db.ITEMS[k].get("shop", false))
 			f.stats = f.get("stats", []) + [{"icon": "sac", "label": "Ira dans", "value": "ta besace" if to_pouch else "la réserve commune"}]
@@ -644,7 +651,7 @@ static func _chest(t: int) -> Dictionary:
 					Sfx.ui("ramasse", -6.0)})
 		var seen := {}
 		for it: Dictionary in Game.crafted:
-			var k := "%s/%s/%d" % [it.recipe, it.metal, it.quality]
+			var k: String = "%s/%s/%d" % [it.recipe, it.metal, it.quality] + ("/" + it.gem if it.get("gem", "") else "")
 			if seen.has(k):
 				continue
 			seen[k] = true
