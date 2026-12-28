@@ -278,6 +278,9 @@ func objective() -> String:
 		if Game.bag_count() >= int(Game.stat("sac")):
 			return "Sac plein : remonte par la corde"
 		return ""
+	var forge := player.get_parent() as ForgeScene
+	if forge and forge.shop.opened:
+		return "Boutique ouverte : encaisse au comptoir"
 	var sellable := not Game.crafted.is_empty()
 	var stocked: bool = Game.shelf.any(func(x: Variant) -> bool: return x != null)
 	if sellable:
