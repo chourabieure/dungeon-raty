@@ -99,11 +99,13 @@ static func _action(c: CanvasItem, b: Rect2, row: Dictionary, f: Dictionary, a: 
 	return b
 
 
-static func _stamp(c: CanvasItem, p: Vector2, s: String, col: Color, since: float) -> void:
+static func _stamp(c: CanvasItem, p: Vector2, s: String, col: Color, since: float, back := Color.TRANSPARENT) -> void:
 	var k := 1.0 + 0.9 * maxf(0.0, 1.0 - since * 7.0)
 	c.draw_set_transform(p, -0.20, Vector2(k, k))
 	var w := UiTheme.title_font.get_string_size(s, UiTheme.LEFT, -1, 27).x + 26.0
 	var ink := Color(col, 0.88 * minf(1.0, since * 7.0))
+	if back.a > 0.0:
+		c.draw_rect(Rect2(-w * 0.5 - 5, -26, w + 10, 52), back)
 	c.draw_rect(Rect2(-w * 0.5, -21, w, 42), ink, false, 3.5)
 	c.draw_rect(Rect2(-w * 0.5 + 6, -15, w - 12, 30), ink, false, 1.5)
 	c.draw_string(UiTheme.title_font, Vector2(-w * 0.5, 9), s, UiTheme.CENTER, w, 27, ink)

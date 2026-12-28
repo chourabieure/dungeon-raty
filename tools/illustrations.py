@@ -12,7 +12,8 @@ from objets import OBJETS, FORGE, METAUX, minerai
 S = os.path.join(decor.R, "assets", "ui")
 BETES = ["rat", "chauve_souris", "slime", "squelette", "zombie"]
 SCENES = {"livre_cuir": decor.cuir, "livre_pages": decor.pages, "onglet": decor.onglet, "ruban": decor.ruban, "case": decor.case_,
-          "case_choix": lambda: decor.case_(True), "pinceau": decor.pinceau, "titre": decor.titre}
+          "case_choix": lambda: decor.case_(True), "pinceau": decor.pinceau, "titre": decor.titre,
+          "jauge": decor.jauge, "etiquette": decor.etiquette, "cible": decor.cible}
 IMPORT = '''[remap]
 
 importer="texture"

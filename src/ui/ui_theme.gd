@@ -22,6 +22,7 @@ static var bold_font: Font
 static var hand_font: Font
 static var _theme: Theme
 static var _tex := {}
+static var _keys := {}
 
 
 static func box(bg: Color, border: Color, w := 2, r := 6, pad := 12) -> StyleBoxFlat:
@@ -91,10 +92,22 @@ static func key(c: CanvasItem, p: Vector2, s: String, sz := 18) -> float:
 	var pad := Controls.pad and s.length() <= 2
 	var w := maxf(bold_font.get_string_size(s, LEFT, -1, sz).x + 16.0, sz + 12.0)
 	var r := Rect2(p - Vector2(0, sz + 1), Vector2(w, sz + 11))
-	c.draw_style_box(box(Color(0.25, 0.15, 0.12), INK, 0, 20 if pad else 6, 0), Rect2(r.position + Vector2(0, 3), r.size))
-	c.draw_style_box(box(Color(0.985, 0.93, 0.79), INK, 2, 20 if pad else 6, 0), r)
+	if not _keys.has(pad):
+		_keys[pad] = [box(Color(0.25, 0.15, 0.12), INK, 0, 20 if pad else 6, 0), box(Color(0.985, 0.93, 0.79), INK, 2, 20 if pad else 6, 0)]
+	c.draw_style_box(_keys[pad][0], Rect2(r.position + Vector2(0, 3), r.size))
+	c.draw_style_box(_keys[pad][1], r)
 	c.draw_string(bold_font, p + Vector2(0, 0), s, CENTER, w, sz, INK)
 	return w
+
+
+## Bande de papier déchirée : les bouts gardent leur forme, le milieu s'étire.
+static func paper(c: CanvasItem, r: Rect2, mod := Color.WHITE) -> void:
+	var t := art("etiquette")
+	var e := r.size.y * 0.5
+	var x := 0.0
+	for p: Array in [[0.0, 45.0, e], [45.0, 510.0, r.size.x - e * 2.0], [555.0, 45.0, e]]:
+		c.draw_texture_rect_region(t, Rect2(r.position + Vector2(x, 0), Vector2(p[2], r.size.y)), Rect2(p[0], 0, p[1], 90), mod)
+		x += p[2]
 
 
 ## Assombrit une couleur vive pour qu'elle reste lisible sur le papier.

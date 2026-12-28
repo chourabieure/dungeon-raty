@@ -115,6 +115,38 @@ def pinceau():
     return Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8), "RGBA").resize((1000, 120), Image.LANCZOS)
 
 
+# --- Affichage en jeu -----------------------------------------------------------------------------------------------
+def jauge():
+    """Cadre de fer creux, posé par-dessus le remplissage. Intérieur : x 5 à 95 %, y 27 à 73 %."""
+    d = Dessin(17, 200, 24, 1000, 1.0)
+    v = [(10, 6.6), (100, 6.2), (190, 6.6), (191.5, 12), (190, 17.4), (100, 17.8), (10, 17.4), (8.5, 12)]
+    met(d, [(7, 3), (100, 2.4), (193, 3), (196, 12), (193, 21), (100, 21.6), (7, 21), (4, 12)], "fer", r=2.6, trait=0.9, trou=v)
+    d.trait([(12, 7.0), (100, 6.6), (188, 7.0)], 0.8)
+    for x in (7, 193):
+        d.forme([(x - 5.4, 2, 1), (x + 5.4, 2, 1), (x + 5.4, 22, 1), (x - 5.4, 22, 1)], OR, "#a06a26", "#fff0a8", r=3, trait=0.9, hachures=False)
+        d.forme(ellipse(x, 12, 2.2, 2.2), "#a06a26", r=2, trait=0.6)
+    return brut(d, 120)
+
+
+def etiquette():
+    """Bande de papier déchirée, étirée en trois morceaux par le jeu (bouts de 60 px sur 600)."""
+    d = Dessin(23, 200, 30, 900, 1.0)
+    b = [(4, 4, 1), (60, 3.4), (140, 4.2), (196, 3.4, 1), (192, 8, 1), (197, 12, 1), (193, 17, 1), (197, 22, 1), (194, 26.6, 1), (140, 26), (60, 26.8), (5, 26, 1), (8, 21, 1), (3, 17, 1), (7, 11, 1), (3, 8, 1)]
+    d.forme(b, "#f8e3b4", "#d9b888", "#fff3d0", r=2.6, trait=0.9, hachures=False)
+    return brut(d, 90)
+
+
+def cible():
+    """Anneau de laiton où doit tomber le marteau."""
+    d = Dessin(19, 100, 100, 768, 1.0)
+    d.forme(ellipse(50, 50, 46, 46, 20), OR, "#a06a26", "#fff0a8", r=5, trait=1.3, trou=ellipse(50, 50, 36, 36, 20))
+    d.trait([(p[0], p[1]) for p in ellipse(50, 50, 36, 36, 20)] + [(86, 50)], 1.2, fin=1)
+    for i in range(8):
+        a = i * np.pi / 4 + np.pi / 8
+        d.forme(ellipse(50 + 41 * np.cos(a), 50 + 41 * np.sin(a), 2.1, 2.1), "#a06a26", r=2, trait=0.7)
+    return brut(d, 256)
+
+
 # --- Strates : une coupe de la montagne, de bas en haut ---------------------------------------------------------------
 def strate(i):
     L, H = 160, 30

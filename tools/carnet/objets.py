@@ -392,6 +392,11 @@ def degats(d):
     d.forme([(6, 94, 1), (24, 30), (52, 4, 1), (44, 36), (28, 72)], OS, r=9); d.forme([(34, 97, 1), (50, 44), (76, 14, 1), (70, 48), (54, 80)], OS, r=9); d.forme([(62, 97, 1), (76, 58), (96, 36, 1), (90, 66), (78, 86)], OS, r=9)
 
 
+def etoile(d):
+    """Éclat de forge : un coup de marteau donné."""
+    d.forme([(50 + (48 if i % 2 == 0 else 22) * np.cos(i * np.pi / 6 - 1.57), 50 + (48 if i % 2 == 0 else 22) * np.sin(i * np.pi / 6 - 1.57), 1) for i in range(12)], "#ffb93a", "#f0692c", "#fff3b8", r=16, trait=2.4, hachures=False)
+
+
 def lit(d):
     d.forme([(6, 60, 1), (70, 36, 1), (96, 58, 1), (34, 90, 1)], "#8f3f2c", r=10)
     d.forme([(26, 50), (66, 34), (92, 54), (90, 64), (44, 82), (28, 66)], "#5f7a4c", "#34472f", "#93ab70", r=14)
@@ -442,5 +447,5 @@ def raty(d, humeur="malin"):
 
 
 OBJETS = {f.__name__.rstrip("_"): f for f in (ration, potion, fagot, corde, bombe, viande_rat, aile_chauve, gelee, champignon, os_, chair_zombie,
-          brochette, poelee, aspic, bouillon, ragout, infame, pioche, arme, armure, sac, lanterne, bottes, piece, coeur, eclair, degats, lit, cadenas, raty)}
+          brochette, poelee, aspic, bouillon, ragout, infame, pioche, arme, armure, sac, lanterne, bottes, piece, coeur, eclair, degats, etoile, lit, cadenas, raty)}
 FORGE = {f.__name__: f for f in (marmite, dague, epee, hache, bouclier, casque)}
