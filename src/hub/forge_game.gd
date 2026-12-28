@@ -213,8 +213,7 @@ func _quench() -> void:
 	var score: float = notes[0] * 0.25 + notes[1] * 0.5 + notes[2] * 0.25
 	var ql := 0 if score < 0.35 else (1 if score < 0.6 else (2 if score < 0.78 else (3 if score < 0.92 else 4)))
 	result = {"recipe": recipe, "metal": metal, "quality": ql}
-	Game.crafted.append(result)
-	Game.discover_craft(result)
+	Game.add_craft(result)
 	Game.save_game()
 	_blank = Assets.craft(result, self)
 	_blank.position = Vector3(-2.25, 0.98, -0.9)

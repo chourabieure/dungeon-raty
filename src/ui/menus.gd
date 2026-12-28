@@ -131,8 +131,10 @@ static func _recipes(t: int, a: Dictionary) -> Dictionary:
 			f.hint = "Descends plus bas pour l'apprendre."
 			f.why = "Recette inconnue"
 		var line := {"text": r.name if not locked else "???", "icon": craft_icon(id, metal), "known": not locked, "tag": "%d minerai%s" % [r.ore, "s" if r.ore > 1 else ""] if not locked else "", "off": locked or has < r.ore, "verb": "Forger", "fiche": f, "act": func() -> String:
-			Game.take(Game.stock, metal, r.ore)
-			(a.scene as ForgeScene).craft.start.call_deferred(id, metal)
+			var craft: ForgeGame = a.scene.craft
+			Game.pay({metal: r.ore}, func(ok: bool) -> void:
+				if ok and is_instance_valid(craft):
+					craft.start.call_deferred(id, metal))
 			return "close"}
 		if best >= 0:
 			line.medal = best
@@ -210,12 +212,8 @@ static func _shelf(_t: int, a: Dictionary) -> Dictionary:
 		f.stats = _memory_stats(mem)
 		f.verb = "Exposer"
 		rows.append({"text": Db.craft_name(it), "icon": craft_icon(it.recipe, it.metal), "medal": it.quality, "verb": "Exposer", "fiche": f, "act": func() -> void:
-			Game.crafted.remove_at(i)
-			var e := it.duplicate()
 			# Premier prix volontairement approximatif : c'est au joueur de trouver le bon.
-			e.price = mem.ok if mem.has("ok") else maxi(1, roundi(Db.fair_price(it) * randf_range(0.6, 0.9)))
-			Game.shelf[slot] = e
-			a.scene.refresh_shelf()
+			Game.shelve(it, slot, mem.ok if mem.has("ok") else maxi(1, roundi(Db.fair_price(it) * randf_range(0.6, 0.9))))
 			Sfx.ui("ramasse", -6.0)})
 	return {"title": "Présentoir %d" % (slot + 1), "count": "%d à vendre" % rows.size(), "subtitle": "Choisis un objet à exposer.", "layout": "grille", "cols": 4, "lines": 3, "cell": 140.0, "rows": rows, "empty": "Rien à vendre.\nVa forger, les clients attendent.", "fiche": {"art": "raty", "title": "Vitrine vide", "note": "Une étagère vide ne nourrit pas son gobelin."} if rows.is_empty() else {}}
 
@@ -237,7 +235,7 @@ static func _price(cur: Dictionary, slot: int, a: Dictionary) -> Dictionary:
 	f.merge({"note": "Personne n'a encore vu ce prix. Regarde bien leur tête."} if mem.is_empty() else {"note": "Tu te souviens de leurs têtes :"}, true)
 	f.scale.merge(mem)
 	var nudge := func(part: float) -> Callable:
-		return func(d: int) -> void: cur.price = maxi(1, cur.price + d * maxi(1, roundi(Db.fair_price(cur) * part)))
+		return func(d: int) -> void: Game.set_price(slot, maxi(1, cur.price + d * maxi(1, roundi(Db.fair_price(cur) * part))))
 	return {"title": "Fixer le prix", "subtitle": "Les clients réagissent, et tu t'en souviens.", "row_h": 74.0, "fiche": f, "rows": [
 		{"text": "Prix", "right": "%s or" % UiTheme.num(cur.price), "adjust": nudge.call(0.05)},
 		{"text": "Au chouïa près", "right": "± %d" % maxi(1, roundi(Db.fair_price(cur) * 0.01)), "adjust": nudge.call(0.01)},
@@ -246,9 +244,7 @@ static func _price(cur: Dictionary, slot: int, a: Dictionary) -> Dictionary:
 			Sfx.ui("piece", -6.0)
 			return "close"},
 		{"text": "Retirer de la vitrine", "act": func() -> void:
-			Game.crafted.append({"recipe": cur.recipe, "metal": cur.metal, "quality": cur.quality})
-			Game.shelf[slot] = null
-			a.scene.refresh_shelf()},
+			Game.unshelve(slot)},
 	]}
 
 

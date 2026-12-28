@@ -15,7 +15,7 @@ func setup(stratum: int) -> void:
 
 func _ready() -> void:
 	var data: Dictionary = Db.STRATA[index]
-	Game.deepest = maxi(Game.deepest, index)
+	Shared.ask("profondeur", {"i": index})
 	_environment(data)
 	world = CaveWorld.new()
 	add_child(world)

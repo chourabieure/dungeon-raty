@@ -3,7 +3,7 @@ extends SceneTree
 func _initialize() -> void:
 	await process_frame
 	var bad := 0
-	for d in ["core", "data", "player", "cave", "mobs", "hub", "ui", "fx"]:
+	for d in ["core", "data", "player", "cave", "mobs", "hub", "ui", "fx", "net"]:
 		for f in DirAccess.get_files_at("res://src/" + d):
 			if f.ends_with(".gd"):
 				var s: GDScript = load("res://src/%s/%s" % [d, f])

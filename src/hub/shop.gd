@@ -55,8 +55,7 @@ func _process(delta: float) -> void:
 
 func _close() -> void:
 	opened = false
-	Game.day += 1
-	Game.save_game()
+	Shared.ask("fin_journee")
 	Events.toast.emit("Fin de journée : %d vente%s, %d or. La grotte a bougé cette nuit." % [_sold, "s" if _sold > 1 else "", _earned], Color(1, 0.85, 0.5))
 
 

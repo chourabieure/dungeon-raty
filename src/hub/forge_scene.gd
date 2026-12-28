@@ -30,6 +30,9 @@ func _ready() -> void:
 		_displays.append(null)
 		Interactable.make(self, STANDS[i] + Vector3.UP * 0.95, Vector3(0.7, 0.8, 0.7), _stand_prompt.bind(i), func(p: Player) -> void: Events.open_menu.emit("vitrine", {"slot": i, "scene": self, "player": p}))
 	refresh_shelf()
+	Shared.changed.connect(func(k: String, _p: Array) -> void:
+		if k == "shelf":
+			refresh_shelf())
 	_lights()
 	player = Player.new()
 	add_child(player)

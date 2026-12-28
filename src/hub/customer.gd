@@ -103,8 +103,7 @@ func _process(delta: float) -> void:
 			_face(Vector3(-1, 0, 0), delta)
 			if _t > 28.0:
 				say("Je n'ai pas toute la vie !", Color(1, 0.5, 0.4))
-				Game.shelf[slot] = item
-				shop.scene.refresh_shelf()
+				Shared.ask("client_prend", {"slot": slot, "it": item})
 				_leave()
 
 
@@ -133,23 +132,22 @@ func _judge() -> void:
 	var fair := Db.fair_price(it)
 	var ratio: float = it.price / float(fair)
 	var key := "%s/%s/%d" % [it.recipe, it.metal, it.quality]
-	var mem: Dictionary = Game.price_memory.get(key, {})
+	var mem: Dictionary = Game.price_memory.get(key, {}).duplicate()
 	if ratio <= _taste:
 		mood = 1 if ratio < 0.85 else 0
 		say(["Une affaire !", "Je prends !"][1 - mood], Color(0.6, 1.0, 0.5) if mood else Color(1, 0.95, 0.7))
 		mem["ok"] = maxi(mem.get("ok", 0), it.price)
 		item = it
-		Game.shelf[slot] = null
-		shop.scene.refresh_shelf()
+		Shared.ask("client_prend", {"slot": slot, "it": null})
 		state = State.TO_COUNTER
 	else:
 		say("Trop cher !" if ratio < 1.6 else "Tu rêves, gobelin !", Color(1, 0.6, 0.4))
 		mem["non"] = mini(mem.get("non", 999999), it.price)
 		Sfx.at("grogne", global_position + Vector3.UP, -8.0)
-		Game.price_memory[key] = mem
+		Shared.ask("prix_vu", {"k": key, "mem": mem})
 		_next()
 		return
-	Game.price_memory[key] = mem
+	Shared.ask("prix_vu", {"k": key, "mem": mem})
 
 
 func paid(tip: int) -> void:

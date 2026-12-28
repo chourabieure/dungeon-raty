@@ -16,6 +16,7 @@ Qualité au lancement : `godot --path . -- --quality=N` (0 Patate, 1 Moyen, 2 Ha
 | Dossier | Contenu |
 |---|---|
 | `src/core` | état et sauvegarde, événements, commandes, réglages, sons |
+| `src/net` | parties à plusieurs : connexion (`net.gd`), état du monde partagé (`shared.gd`) |
 | `src/data/db.gd` | métaux, recettes, créatures, strates, améliorations |
 | `src/player`, `src/mobs` | gobelin et créatures |
 | `src/cave` | génération, découpage en chunks, minage, camps |
