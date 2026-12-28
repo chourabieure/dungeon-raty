@@ -3,6 +3,9 @@ extends StaticBody3D
 ## Filon. Un point faible scintille et se déplace à chaque coup : le viser casse le filon plus vite et donne un bonus.
 
 var metal := "bronze"
+## Lieu et clé communs à tous les joueurs : les points de vie sont tenus par l'hôte (PlaceState).
+var place := ""
+var key := ""
 var hp := 3.0
 var _nuggets: MeshInstance3D
 var _weak: Node3D
@@ -10,11 +13,12 @@ var _weak_pos := Vector3.ZERO
 var _base: Node3D
 var _shake := 0.0
 var _streak := 0
+var _local := false
 
 
 func setup(m: String, pos: Vector3, normal: Vector3) -> void:
 	metal = m
-	hp = Db.METALS[m].hp
+	hp = PlaceState.left(place, key, Db.METALS[m].hp)
 	position = pos - normal * 0.05
 	var side := normal.cross(Vector3.UP if absf(normal.y) < 0.95 else Vector3.RIGHT).normalized()
 	basis = Basis(side, normal, side.cross(normal)).rotated(normal, float(hash(pos) % 628) * 0.01)
@@ -91,24 +95,46 @@ func mine(at: Vector3, dir: Vector3) -> bool:
 	var w := _weak.global_position
 	var crit := (w - at).cross(dir).length() < 0.13
 	_streak = _streak + 1 if crit else 0
-	hp -= (1.0 + 0.45 * (pick - tier)) * (2.0 if crit else 1.0)
 	_shake = 1.0
 	Fx.burst("roche", at, -dir, Color(0.5, 0.48, 0.46))
 	Fx.burst("eclat" if crit else "etincelle", at, -dir, Db.METALS[metal].color.lerp(Color.WHITE, 0.3))
 	Sfx.at("minerai", at, 1.0 if crit else -3.0, 1.0 + 0.07 * _streak)
-	if hp <= 0.0:
-		_break(crit)
-	else:
-		_move_weak()
+	_strike((1.0 + 0.45 * (pick - tier)) * (2.0 if crit else 1.0), crit)
 	return crit
 
 
-func _break(crit: bool) -> void:
-	var n := 2 + (1 if crit else 0) + (1 if randf() < 0.25 else 0)
-	for i in n:
-		Pickup.drop(get_parent(), metal, global_position + global_basis.y * 0.3, global_basis.y)
+## Pulvérisé d'un coup (pétard).
+func blast() -> void:
+	_strike(999.0, false)
+
+
+func _strike(dmg: float, crit: bool) -> void:
+	var loot := []
+	for i in 2 + (1 if crit else 0) + (1 if randf() < 0.25 else 0):
+		loot.append(PlaceState.loot_at(metal, global_position + global_basis.y * 0.3, global_basis.y))
+	_local = true
+	PlaceState.strike(place, key, Db.METALS[metal].hp, dmg, loot)
+
+
+## L'hôte a compté un coup, le nôtre ou celui d'un autre.
+func sync(left: float) -> void:
+	hp = left
+	if left <= 0.0:
+		_break()
+		return
+	if not _local:
+		_shake = 1.0
+		set_process(true)
+		Fx.burst("etincelle", global_position + global_basis.y * 0.3, global_basis.y, Db.METALS[metal].color)
+		Sfx.at("minerai", global_position, -5.0)
+	_local = false
+	_move_weak()
+
+
+func _break() -> void:
 	Fx.burst("eclat", global_position, global_basis.y, Db.METALS[metal].color)
 	Fx.burst("poussiere", global_position, global_basis.y, Color(0.55, 0.52, 0.5))
 	Sfx.at("filon_casse", global_position, 1.0)
-	Events.shake.emit(0.25)
+	if _local:
+		Events.shake.emit(0.25)
 	queue_free()

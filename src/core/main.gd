@@ -11,6 +11,9 @@ var _ui: CanvasLayer
 var _fade: ColorRect
 var _busy := false
 var _stop_until := 0
+## L'état commun a changé pendant qu'un menu est ouvert : à redessiner.
+var _stale := false
+var _where := {}
 
 
 func _ready() -> void:
@@ -31,6 +34,14 @@ func _ready() -> void:
 	Events.open_menu.connect(open_menu)
 	Events.player_died.connect(_on_death)
 	Events.hitstop.connect(_hitstop)
+	Net.ended.connect(_on_net_ended)
+	Net.joined.connect(func() -> void:
+		_close_menus()
+		_start())
+	Net.roster_changed.connect(_on_roster)
+	Net.player_arrived.connect(func(i: int) -> void: Events.toast.emit("%s a rejoint la partie" % Net.player_name(i), Color(0.7, 1.0, 0.6)))
+	Net.player_left.connect(func(_i: int, who: Dictionary) -> void: Events.toast.emit("%s est parti" % who.nom, Color(0.8, 0.8, 0.7)))
+	Shared.changed.connect(func(k: String, _p: Array) -> void: _stale = _stale or k != PlaceState.KEY)
 	get_window().focus_exited.connect(func() -> void:
 		if playing and scene and menus.is_empty() and DisplayServer.get_name() != "headless":
 			open_menu("pause", {"cave": scene is CaveScene}))
@@ -52,7 +63,7 @@ func _start() -> void:
 	playing = true
 	hud.show_all = true
 	hud._money = Game.money
-	await _go(func() -> Node3D: return ForgeScene.new())
+	await _go("forge", func() -> Node3D: return ForgeScene.new())
 	hud.headline("La forge de Raty", "Jour %d" % Game.day)
 
 
@@ -60,7 +71,7 @@ func _on_request(where: String, a: Dictionary) -> void:
 	if _busy:
 		return
 	if where == "grotte":
-		await _go(func() -> Node3D:
+		await _go("grotte:%d" % a.stratum, func() -> Node3D:
 			var c := CaveScene.new()
 			c.setup(a.stratum)
 			return c)
@@ -69,7 +80,7 @@ func _on_request(where: String, a: Dictionary) -> void:
 	else:
 		var alive: bool = a.get("alive", true)
 		var got := Game.bank_bag(1.0 if alive else 0.5)
-		await _go(func() -> Node3D: return ForgeScene.new(), 0.45 if alive else 1.2)
+		await _go("forge", func() -> Node3D: return ForgeScene.new(), 0.45 if alive else 1.2)
 		scene.player.place(ForgeScene.CELLAR, 0.0 + PI)
 		if not alive:
 			hud.headline("Remonté par la peau du cou", "La moitié du sac est restée en bas")
@@ -82,18 +93,23 @@ func _on_request(where: String, a: Dictionary) -> void:
 
 
 func _on_death() -> void:
-	Engine.time_scale = 0.35
+	# Le ralenti et la pause sont partagés par tous ceux qui jouent : en solo seulement.
+	if not Net.active():
+		Engine.time_scale = 0.35
 	await get_tree().create_timer(1.6, true, false, true).timeout
 	Engine.time_scale = 1.0
 	_on_request("forge", {"alive": false})
 
 
-func _go(make: Callable, time := 0.35) -> void:
+func _go(place: String, make: Callable, time := 0.35) -> void:
 	_busy = true
 	if scene and "player" in scene:
 		scene.player.freeze(true)
 	await _fade_to(1.0, time)
+	await Net.enter(place)
 	await _swap(make.call())
+	PlaceSync.attach(scene, place, scene.player)
+	Net.arrived()
 	await _fade_to(0.0, 0.5)
 	_busy = false
 
@@ -131,7 +147,7 @@ func open_menu(id: String, a: Dictionary) -> void:
 		menus[-2].visible = false
 		menus[-2].set_process_input(false)
 	_ui.add_child(m)
-	get_tree().paused = playing
+	get_tree().paused = playing and not Net.active()
 	if hud.player:
 		hud.player.freeze(true)
 	_mouse()
@@ -165,16 +181,59 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _hitstop(sec: float) -> void:
+	if Net.active():
+		# Seules nos mains se figent : le monde des autres continue.
+		if scene and scene.player:
+			scene.player.hands.hold(sec)
+		return
 	_stop_until = maxi(_stop_until, Time.get_ticks_msec() + int(sec * 1000))
 	Engine.time_scale = 0.06
 
 
+func _on_net_ended(reason: String) -> void:
+	await back_to_title()
+	Events.toast.emit(reason, Color(1, 0.7, 0.5))
+
+
+func _close_menus() -> void:
+	while not menus.is_empty():
+		menus.pop_back().close()
+	get_tree().paused = false
+
+
+## Retour à l'écran titre : partie quittée, ou perdue avec l'hôte.
+func back_to_title() -> void:
+	while _busy:
+		await get_tree().process_frame
+	_close_menus()
+	Engine.time_scale = 1.0
+	playing = false
+	hud.show_all = false
+	await _fade_to(1.0, 0.3)
+	_title()
+
+
+## Quelqu'un change de lieu : on le dit aux autres.
+func _on_roster() -> void:
+	for i: int in Net.others():
+		var w: String = Net.players[i].lieu
+		if w and _where.get(i, w) != w and playing:
+			var said: String = "%s remonte à la forge" if w == "forge" else "%s descend : " + Db.STRATA[w.get_slice(":", 1).to_int()].name if w.begins_with("grotte") else ""
+			if said:
+				Events.toast.emit(said % Net.player_name(i), Color(0.85, 0.85, 1.0))
+		_where[i] = w
+
+
 func _process(_d: float) -> void:
+	if _stale:
+		_stale = false
+		if not menus.is_empty():
+			menus[-1].refresh()
 	if _stop_until and Time.get_ticks_msec() >= _stop_until:
 		_stop_until = 0
 		Engine.time_scale = 1.0
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and scene is ForgeScene and playing:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and playing and (scene is ForgeScene or Net.active()):
 		Game.save_game()

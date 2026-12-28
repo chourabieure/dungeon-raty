@@ -3,6 +3,7 @@ extends Node3D
 ## Camp de survie : un fagot l'allume, puis on cuisine et on se repose une fois par feu.
 
 var lit := false
+var place := ""
 var rested := false
 var _light: Flicker
 
@@ -24,13 +25,15 @@ func _prompt() -> String:
 func _use(p: Player) -> void:
 	if not lit:
 		if Game.take(Game.pouch, "fagot"):
-			light_up()
+			PlaceState.do_once(place, "camp")
 			Events.toast.emit("Le feu prend. Les monstres gardent leurs distances.", Color(1, 0.8, 0.5))
 		return
 	Events.open_menu.emit("camp", {"camp": self, "player": p})
 
 
 func light_up() -> void:
+	if lit:
+		return
 	lit = true
 	_light = Flicker.make(self, Vector3(0, 0.75, 0), Color(1.0, 0.76, 0.50), 2.0, 8.5, 1.0)
 	var f := flames(0.30)

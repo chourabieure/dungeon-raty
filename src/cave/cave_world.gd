@@ -18,6 +18,8 @@ const MOB_REACH: Array[Vector3] = [Vector3(-2, -1, -2), Vector3(2, -1, -2), Vect
 
 class Chunk:
 	var key: Vector3i
+	## Nombre de coups de pioche pris en compte dans ce maillage.
+	var version := 0
 	var density: PackedFloat32Array
 	var conn: PackedByteArray
 	var node: Node3D
@@ -127,6 +129,9 @@ func _restream() -> void:
 			chunks.erase(k)
 		else:
 			_update_collision(chunks[k])
+			# Creusé pendant qu'on regardait ailleurs : la file vient d'être vidée, on le remet dedans.
+			if chunks[k].version != _versions.get(k, 0) and not _pending.has(k):
+				_queue.append(k)
 
 
 func _pump_jobs() -> void:
@@ -207,6 +212,7 @@ func _apply(job: Job) -> void:
 		ch.mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		ch.node.add_child(ch.mesh)
 		chunks[job.key] = ch
+	ch.version = job.version
 	ch.density = job.density
 	ch.conn = job.conn
 	ch.shape = job.shape
@@ -377,8 +383,25 @@ func is_loaded(p: Vector3) -> bool:
 	return ch != null and (ch.body != null or ch.shape == null)
 
 
-## Creuse une sphère. Seuls les chunks touchés sont recalculés.
+## Creuse une sphère. Seuls les chunks touchés et à portée sont recalculés : un autre joueur peut creuser très loin d'ici.
+## Appliqué quand l'hôte l'annonce ; pour creuser depuis le jeu, passer par PlaceState.dig.
 func dig(p: Vector3, r: float) -> void:
+	for k: Vector3i in _note_dig(p, r):
+		if _tasks.has(k) or _pending.has(k):
+			continue
+		var d := k - _focus_chunk
+		if chunks.has(k) or (absi(d.x) <= _view and absi(d.z) <= _view and absi(d.y) <= mini(_view, 3)):
+			_start(k, true)
+
+
+## Trous déjà faits par d'autres, [[x, y, z, r…]…]. Juste après setup().
+func preload_digs(list: Array) -> void:
+	for d: Array in list:
+		_note_dig(Vector3(d[0], d[1], d[2]), d[3])
+
+
+func _note_dig(p: Vector3, r: float) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
 	var lo := CaveLayout.chunk_of(p - Vector3.ONE * (r + 1.5))
 	var hi := CaveLayout.chunk_of(p + Vector3.ONE * (r + 1.5))
 	for z in range(lo.z, hi.z + 1):
@@ -391,9 +414,8 @@ func dig(p: Vector3, r: float) -> void:
 				_versions[k] = _versions.get(k, 0) + 1
 				if not layout.by_chunk.has(k):
 					_opened[k] = true
-				if _tasks.has(k) or _pending.has(k):
-					continue
-				_start(k, true)
+				out.append(k)
+	return out
 
 
 func _update_flow(delta: float) -> void:

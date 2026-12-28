@@ -25,6 +25,7 @@ var left: Node3D
 var held: Dictionary = {}
 
 var _move := ""
+var _hold := 0.0
 var _t := 0.0
 var _len := 0.4
 var _spring := Vector3.ZERO
@@ -82,6 +83,12 @@ func play(id: String, length: float) -> void:
 	_move = id
 	_t = 0.0
 	_len = length
+	Events.gesture.emit("geste", [id, length])
+
+
+## Arrêt sur impact limité aux mains (parties à plusieurs).
+func hold(sec: float) -> void:
+	_hold = maxf(_hold, sec)
 
 
 func impulse(v: Vector3) -> void:
@@ -93,6 +100,7 @@ func eat(id: String, length: float) -> void:
 	_food.mesh = Assets.mesh("gobelin", part)
 	_food_t = 0.0
 	_food_len = length
+	Events.gesture.emit("mange", [id, length])
 
 
 func _pose(id: String, t: float) -> Array:
@@ -109,6 +117,9 @@ func _pose(id: String, t: float) -> Array:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	if _hold > 0.0:
+		_hold -= delta
+		delta *= 0.06
 	# Inertie de visée
 	var b := player.cam.global_basis
 	var rel := (_last.inverse() * b).get_euler()

@@ -5,6 +5,8 @@ extends Node3D
 var _v := Vector3.ZERO
 var _t := 1.7
 var _cave: CaveWorld
+## Seul le lanceur creuse et blesse les monstres ; chez les autres, le pétard est un décor (mais le souffle fait mal).
+var mine := true
 
 
 func throw(pos: Vector3, vel: Vector3, cave: CaveWorld) -> void:
@@ -27,26 +29,21 @@ func _process(delta: float) -> void:
 		next = hit.position + hit.normal * 0.11
 	global_position = next
 	if _t <= 0.0:
-		_boom()
+		if mine:
+			Net.tell("boum", [global_position])
+			boom(global_position)
+		elif _t < -0.6:
+			boom(global_position)
 
 
-func _boom() -> void:
-	var p := global_position
+func boom(p: Vector3) -> void:
 	Fx.burst("explosion", p, Vector3.UP, Color(1.0, 0.55, 0.2))
 	Fx.burst("roche", p, Vector3.UP, Color(0.5, 0.45, 0.4))
 	Fx.burst("poussiere", p, Vector3.UP, Color(0.5, 0.45, 0.4))
 	Sfx.at("explosion", p, 6.0)
 	Events.noise_made.emit(p, 25.0)
-	if _cave:
-		_cave.dig(p, 2.3)
-	for m in get_tree().get_nodes_in_group("monstre_actif"):
-		var d: float = m.center().distance_to(p)
-		if d < 4.0:
-			m.hurt(int(60 * (1.2 - d / 4.0)), p, 11.0, true)
-	for o in get_tree().get_nodes_in_group("filon"):
-		if o.global_position.distance_to(p) < 2.6 and Game.stat("pioche") >= Db.METALS[o.metal].tier:
-			o.hp = 0.0
-			o.mine(o.global_position, Vector3.DOWN)
+	if mine:
+		_break(p)
 	var pl: Player = get_tree().get_first_node_in_group("joueur")
 	if pl:
 		var d := pl.global_position.distance_to(p)
@@ -54,3 +51,15 @@ func _boom() -> void:
 		if d < 3.2:
 			pl.hurt(35.0 * (1.1 - d / 3.2), p)
 	queue_free()
+
+
+func _break(p: Vector3) -> void:
+	if _cave:
+		PlaceState.dig(Net.place(), p, 2.3)
+	for m in get_tree().get_nodes_in_group("monstre_actif"):
+		var d: float = m.center().distance_to(p)
+		if d < 4.0:
+			m.hurt(int(60 * (1.2 - d / 4.0)), p, 11.0, true)
+	for o in get_tree().get_nodes_in_group("filon"):
+		if o.global_position.distance_to(p) < 2.6 and Game.stat("pioche") >= Db.METALS[o.metal].tier:
+			o.blast()

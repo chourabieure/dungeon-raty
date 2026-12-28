@@ -1,22 +1,35 @@
 class_name Pickup
 extends Node3D
 ## Butin : jaillit, retombe, puis file vers le joueur. Trajectoire simulée à la main (pas de RigidBody).
+## Au sol, il est à tout le monde : chacun le voit, l'hôte le donne au premier qui le touche.
 
 const COLORS := {"viande_rat": Color(0.8, 0.35, 0.3), "aile_chauve": Color(0.45, 0.25, 0.4), "gelee": Color(0.4, 0.9, 0.5), "champignon": Color(0.3, 0.85, 0.75), "os": Color(0.9, 0.85, 0.7), "chair_zombie": Color(0.5, 0.6, 0.4)}
 
 var id := ""
+## Numéro du butin dans l'état du lieu.
+var key := ""
+var place := ""
 var _v := Vector3.ZERO
 var _t := 0.0
 var _rest := false
 var _refused := 0.0
 
 
+## Fait jaillir un objet, pour tous les joueurs du lieu. `parent` : la scène du lieu.
 static func drop(parent: Node, what: String, pos: Vector3, dir: Vector3) -> void:
+	PlaceState.drop(parent.place if "place" in parent else Net.place(), [PlaceState.loot_at(what, pos, dir)])
+
+
+## Appelé par PlaceSync quand l'hôte annonce un nouvel objet.
+static func show_loot(parent: Node, where: String, n: String, it: Dictionary, moving: bool) -> Pickup:
 	var p := Pickup.new()
-	p.id = what
+	p.id = it.quoi
+	p.key = n
+	p.place = where
 	parent.add_child(p)
-	p.global_position = pos
-	p._v = dir * randf_range(1.5, 3.0) + Vector3(randf_range(-1.5, 1.5), randf_range(1.5, 3.2), randf_range(-1.5, 1.5))
+	p.global_position = PlaceState.vec(it.p)
+	p._v = PlaceState.vec(it.v) if moving else Vector3.ZERO
+	return p
 
 
 func _ready() -> void:
@@ -76,20 +89,29 @@ func _process(delta: float) -> void:
 		if _v.length() < 0.7 and hit.normal.y > 0.5:
 			_rest = true
 	global_position = next
-	if _t > 90.0:
-		queue_free()
 
 
 func _collect() -> void:
-	if id == "or":
-		Game.add_money(1)
-		Sfx.ui("piece", -12.0)
-	elif Game.bag_add(id):
-		Events.toast.emit("+1 %s" % Db.item_name(id), Db.METALS[id].color.lerp(Color.WHITE, 0.3) if Db.METALS.has(id) else Color(0.9, 0.85, 0.7))
-		Sfx.ui("ramasse", -9.0)
-	else:
+	if not Game.bag_room(id):
 		Events.toast.emit("Sac plein !", Color(1, 0.55, 0.45))
 		_refused = 3.0
 		_v = Vector3(randf() - 0.5, 1.5, randf() - 0.5)
 		return
-	queue_free()
+	# Le nœud disparaît quand l'hôte l'annonce. S'il ne répond pas, on réessaiera.
+	_refused = 1.0
+	Shared.ask("ramasser", {"lieu": place, "n": key}, _got)
+
+
+static func _got(what: Variant) -> void:
+	if what == null:
+		return
+	if what == "or":
+		Sfx.ui("piece", -12.0)
+	elif Game.bag_add(what):
+		Events.toast.emit("+1 %s" % Db.item_name(what), Db.METALS[what].color.lerp(Color.WHITE, 0.3) if Db.METALS.has(what) else Color(0.9, 0.85, 0.7))
+		Sfx.ui("ramasse", -9.0)
+	else:
+		# Deux objets demandés pour une seule place : celui-ci retourne par terre.
+		var pl: Player = (Engine.get_main_loop() as SceneTree).get_first_node_in_group("joueur")
+		if pl:
+			PlaceState.drop(Net.place(), [PlaceState.loot_at(what, pl.global_position + Vector3.UP, pl.look_dir())])

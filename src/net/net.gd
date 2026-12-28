@@ -66,6 +66,7 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_gone)
 	Shared.on("entrer", _host_enter)
 	Shared.on("pret", _host_ready)
+	PlaceState.register()
 
 
 func _load_profile() -> void:

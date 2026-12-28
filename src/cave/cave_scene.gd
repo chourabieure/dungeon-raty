@@ -6,11 +6,16 @@ var index := 0
 var world: CaveWorld
 var player: Player
 var env: Environment
-var _wake_cd := 0.0
+## Nom du lieu, commun à tous les joueurs : voir PlaceState.
+var place := "grotte:0"
+var mob_sync: MobSync
+## Choses de la grotte qui ont un état commun : clé -> nœud.
+var _tracked := {}
 
 
 func setup(stratum: int) -> void:
 	index = stratum
+	place = "grotte:%d" % stratum
 
 
 func _ready() -> void:
@@ -19,7 +24,8 @@ func _ready() -> void:
 	_environment(data)
 	world = CaveWorld.new()
 	add_child(world)
-	world.setup(index, hash(Vector2i(Game.seed_base, Game.day)))
+	world.setup(index, PlaceState.seed_of(place))
+	world.preload_digs(PlaceState.digs(place))
 	add_child(Fx.new())
 	player = Player.new()
 	add_child(player)
@@ -34,12 +40,55 @@ func _ready() -> void:
 	budget.visible_test = world.is_seen
 	add_child(budget)
 	_props(l, data)
-	for m in l.mobs:
+	mob_sync = MobSync.new()
+	mob_sync.world = world
+	mob_sync.player = player
+	add_child(mob_sync)
+	for i in l.mobs.size():
+		var m: Dictionary = l.mobs[i]
+		if PlaceState.is_dead(place, i):
+			continue
 		var mob := Mob.create(m.id, index, world)
 		mob.position = m.pos + (Vector3.UP * 1.6 if Db.MOBS[m.id].ai == "flyer" else Vector3.UP * 0.15)
 		add_child(mob)
+		mob_sync.add(mob, i)
 	add_child(_dust(data.glow))
+	Shared.changed.connect(_on_shared)
 	Sfx.loop("musique", "ambiance_%d" % mini(index, 4), -12.0)
+
+
+## L'hôte a accepté un changement, le nôtre ou celui d'un autre.
+func _on_shared(k: String, path: Array) -> void:
+	if k != PlaceState.KEY or path.size() < 2 or path[0] != place:
+		return
+	match path[1]:
+		"creuse":
+			var d: Array = PlaceState.digs(place)[-1]
+			var p := PlaceState.vec(d)
+			world.dig(p, d[3])
+			if d[4] != Net.me():
+				Fx.burst("roche", p, Vector3.UP, Color(0.5, 0.48, 0.45))
+				Sfx.at("roche", p, -5.0)
+		"coups":
+			var o: Variant = _tracked.get(path[2])
+			if is_instance_valid(o):
+				o.sync(PlaceState.left(place, path[2], 0.0))
+		"morts":
+			var m: Variant = mob_sync.mobs.get(int(path[2]))
+			if is_instance_valid(m):
+				m.fall(PlaceState.vec(Shared.at(k, path)))
+		"faits":
+			_done(path[2])
+
+
+func _done(k: String) -> void:
+	var n: Variant = _tracked.get(k)
+	if not is_instance_valid(n):
+		return
+	if n is Camp:
+		n.light_up()
+	else:
+		n.queue_free()
 
 
 func _environment(data: Dictionary) -> void:
@@ -72,8 +121,15 @@ func _environment(data: Dictionary) -> void:
 
 
 func _props(l: CaveLayout, data: Dictionary) -> void:
-	for o in l.ores:
+	for i in l.ores.size():
+		var o: Dictionary = l.ores[i]
 		var ore := Ore.new()
+		ore.place = place
+		ore.key = "f%d" % i
+		if PlaceState.left(place, ore.key, 1.0) <= 0.0:
+			ore.free()
+			continue
+		_tracked[ore.key] = ore
 		ore.setup(o.metal, o.pos, o.normal)
 		ore.add_to_group("filon")
 		add_child(ore)
@@ -95,7 +151,11 @@ func _props(l: CaveLayout, data: Dictionary) -> void:
 		Interactable.make(self, hole + Vector3.UP * 0.5, Vector3(1.6, 1.4, 1.6), "Écouter ce qui respire en bas…", func(_p: Player) -> void: Events.toast.emit("Pas encore. Mais ça t'a entendu.", Color(1, 0.5, 0.3)))
 	var camp := Camp.new()
 	camp.position = l.ground(l.camp)
+	camp.place = place
 	add_child(camp)
+	_tracked["camp"] = camp
+	if PlaceState.done(place, "camp"):
+		camp.light_up()
 	# Puits de lumière : la vedette du brouillard volumétrique.
 	for s in l.shafts:
 		var top := l.march(s + Vector3.UP * 1.0, Vector3.UP, 14.0)
@@ -175,13 +235,18 @@ func _glow_light(l: CaveLayout, r: Dictionary, data: Dictionary) -> void:
 		var m := Assets.node("grotte", piece, self, g, k * 2.0)
 		m.scale = Vector3.ONE * (0.8 + 0.5 * float((k * 7) % 5) / 5.0)
 		m.visibility_range_end = 28.0
-	if randf() < 0.6 and index < 3:
+	# Tiré de la graine, pas du hasard : tous les joueurs voient les mêmes cueillettes.
+	var k_ := "cueillette%d" % r.id
+	if hash(Vector2i(l.seed_value, r.id)) % 10 < 6 and index < 3 and not PlaceState.done(place, k_):
 		Interactable.make(self, o.position, Vector3(1.4, 1.0, 1.4), "Cueillir", func(_p: Player) -> void: pass).set_meta("cueillette", true)
 		var it: Interactable = get_child(get_child_count() - 1)
+		_tracked[k_] = it
+		var where := it.global_position
 		it.action = func(_p: Player) -> void:
-			Pickup.drop(self, "champignon", it.global_position, Vector3.UP)
-			Sfx.at("ramasse", it.global_position, -6.0)
-			it.queue_free()
+			PlaceState.do_once(place, k_, func(first: Variant) -> void:
+				if first and is_inside_tree():
+					Pickup.drop(self, "champignon", where, Vector3.UP)
+					Sfx.at("ramasse", where, -6.0))
 
 
 ## Poussière en suspension qui suit le joueur ; accroche la lumière de la lanterne.
@@ -220,17 +285,3 @@ func _dust(glow: Color) -> GPUParticles3D:
 	p.set_script(load("res://src/fx/follow_player.gd"))
 	return p
 
-
-func _process(delta: float) -> void:
-	_wake_cd -= delta
-	if _wake_cd > 0.0:
-		return
-	_wake_cd = 0.25
-	var f := player.global_position
-	for m: Mob in get_tree().get_nodes_in_group("monstre"):
-		var near := m.global_position.distance_to(f) < Mob.WAKE and world.is_loaded(m.global_position)
-		if near != m.is_physics_processing():
-			if near:
-				m.wake()
-			elif m.state == Mob.State.IDLE or m.global_position.distance_to(f) > Mob.WAKE * 1.4:
-				m.sleep()

@@ -585,7 +585,7 @@ func _strike() -> void:
 			_impact(0.1, 0.0)
 	elif pick and cave and hit.collider.is_in_group("roche"):
 		var r: float = 0.62 + 0.08 * Game.levels["pioche"]
-		cave.dig(hit.position - hit.normal * 0.12, r)
+		PlaceState.dig(Net.place(), hit.position - hit.normal * 0.12, r)
 		Fx.burst("roche", hit.position, hit.normal, Color(0.5, 0.48, 0.45))
 		Sfx.at("roche", hit.position, -3.0)
 		_impact(0.2, 0.03)
@@ -684,7 +684,10 @@ func _use_quick() -> void:
 		Game.take(Game.pouch, "bombe")
 		var b := Bomb.new()
 		get_parent().add_child(b)
-		b.throw(cam.global_position + look_dir() * 0.5, look_dir() * 9.0 + Vector3.UP * 2.5 + velocity * 0.5, cave)
+		var from := cam.global_position + look_dir() * 0.5
+		var speed := look_dir() * 9.0 + Vector3.UP * 2.5 + velocity * 0.5
+		b.throw(from, speed, cave)
+		Events.gesture.emit("petard", [from, speed])
 		hands.play("taille", 0.3)
 	elif use == "recall":
 		Game.take(Game.pouch, "corde")
@@ -733,6 +736,20 @@ func _update_prompt() -> void:
 	if text != _last_prompt:
 		_last_prompt = text
 		Events.prompt.emit(text, "interact")
+
+
+## Ce que les autres joueurs voient de nous : voir Avatar.
+func net_state() -> Array:
+	var f := 0
+	f |= Avatar.LOW if _crouch > 0.5 else 0
+	f |= Avatar.BLOCK if _block_t >= 0.0 else 0
+	f |= Avatar.LAMP if lamp.visible else 0
+	f |= Avatar.WEAPON if tool == Tool.WEAPON else 0
+	f |= Avatar.DEAD if dead else 0
+	f |= Avatar.FLOOR if is_on_floor() else 0
+	f |= Avatar.SLIDE if _slide_t > 0.0 else 0
+	f |= Avatar.HAMMER if hands.hammer else 0
+	return [global_position, _yaw, _pitch, velocity, f, hp / max_hp()]
 
 
 func freeze(v: bool) -> void:
