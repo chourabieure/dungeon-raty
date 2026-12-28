@@ -108,7 +108,37 @@ def compose(name, st, F, part):
 
 
 if __name__ == "__main__":
-    want = [a for a in sys.argv[1:] if a in STYLES] or list(STYLES)
-    F = [bake_fields(1), bake_fields(2)]
+    want = [a for a in sys.argv[1:] if a in STYLES] or ([] if 'maison' in sys.argv else list(STYLES))
+    F = [bake_fields(1), bake_fields(2)] if want else []
     for i, n in enumerate(want):
         compose(n, STYLES[n], F[i % 2], "mur"); compose(n, STYLES[n], F[(i + 1) % 2], "sol"); print("roche", n, flush=True)
+
+
+def maison():
+    """Matières raccordables de la forge : planches, pierre de taille, enduit, poutre."""
+    F = bake_fields(3); crack, slab, big, mid, fine, mask, peb, pebid, vein = F
+    mid, fine, big, mask = map(norm, (mid, fine, big, mask)); L = lambda c: np.array(c, np.float32)
+    y, x = np.mgrid[0:PX, 0:PX] / PX; rg = np.random.default_rng(1)
+    def out(name, h, col, rough, amt, cavk=3.0):
+        h = norm(h); cav = np.clip((blur(h, 10) - h) * cavk, 0, 1); edge = np.clip((h - blur(h, 4)) * 5, 0, 1); ao = np.clip(1 - cav, .2, 1)
+        col = np.clip(col * (.4 + .6 * ao[..., None]) * (1 + .4 * edge[..., None]), 0, 1)
+        gy, gx = np.gradient(np.pad(blur(h, .7), 1, mode="wrap")); nx, ny = -gx[1:-1, 1:-1] * amt, -gy[1:-1, 1:-1] * amt; s = np.sqrt(nx * nx + ny * ny + 1)
+        save_webp(f"{ROOT}/assets/textures/maison_{name}_a.webp", np.dstack([col, h]), 88); save_webp(f"{ROOT}/assets/textures/maison_{name}_n.webp", np.dstack([nx / s * .5 + .5, ny / s * .5 + .5, np.clip(rough, .1, 1), np.zeros_like(h)]), 92); print("maison", name, flush=True)
+    grain = blur(np.stack([np.roll(fine[i % 128], int(i * 0)) for i in range(PX)]), (0, 1))  # colonnes
+    def bois(n, nom, d, l):
+        r = (y * n + 0); row = np.floor(r).astype(int) % n; fy = r % 1; off = rg.random(n)[row]; cx = (x + off) % 1; end = np.minimum(cx, 1 - cx)
+        warp = (mid * 26 + row * 37).astype(int); yy = (np.arange(PX)[:, None] + warp) % PX
+        fib = norm(blur(fine, (0, 26)))[yy, (np.arange(PX)[None, :] + (off * PX).astype(int)) % PX]
+        gap = np.minimum(np.minimum(fy, 1 - fy) / n * PX / 5, end * PX / 4 if nom == "planches" else 1); g = step(0, 1, gap)
+        tone = rg.random(n)[row]; knots = step(.90, .97, mask) * .5
+        h = .6 * g + .22 * fib + .08 * big + .10 * tone * g; col = mix(L(d), L(l), np.clip(.10 + .55 * fib + .40 * (tone - .4) + .15 * (mid - .5) - knots, 0, 1)); col = col * (.25 + .75 * g[..., None])
+        out(nom, h, col, .72 - .12 * fib + .1 * mid, 12)
+    bois(6, "planches", (.20, .12, .07), (.52, .35, .20)); bois(2, "poutre", (.15, .09, .05), (.40, .26, .15))
+    n = 5; wx = (big - .5) * .05; wy = (mid - .5) * .035; r = (y + wy) * n; row = np.floor(r).astype(int) % n; m = 3; u = (x + wx + (row % 2) * .5 / m + rg.random(n)[row] * .08) * m; c = np.floor(u).astype(int) % m
+    fx, fy = u % 1, r % 1; dist = np.minimum(np.minimum(fx, 1 - fx) / m, np.minimum(fy, 1 - fy) / n) * PX; blk = step(4, 20, dist); tone = rg.random((n, m))[row, c]
+    out("pierre", .62 * blk + .2 * mid * blk + .1 * fine + .12 * tone * blk, mix(L((.22, .20, .18)), mix(L((.30, .29, .29)), L((.58, .55, .50)), np.clip(.55 * tone + .5 * mid - .1, 0, 1)), blk), .9 - .15 * blk, 18)
+    worn = step(.70, .86, mask)
+    out("enduit", .5 * big + .25 * mid + .12 * fine - .5 * worn, mix(mix(L((.58, .49, .37)), L((.78, .70, .56)), np.clip(.5 * mid + .5 * big, 0, 1)), L((.42, .34, .26)), worn), .92 + 0 * mid, 9)
+
+
+if __name__ == "__main__" and (len(sys.argv) == 1 or "maison" in sys.argv): maison()

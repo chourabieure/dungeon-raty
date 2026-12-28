@@ -113,6 +113,16 @@ func _ready() -> void:
 	lamp.light_volumetric_fog_energy = 0.55
 	lamp.position = Vector3(-0.34, -0.12, -0.35)
 	cam.add_child(lamp)
+	# Les mains sont sur leur propre calque : la lanterne toute proche les brûlerait.
+	lamp.light_cull_mask = 0xFFFFF & ~2
+	var fill := OmniLight3D.new()
+	fill.light_color = Color(1.0, 0.80, 0.58)
+	fill.light_energy = 0.45
+	fill.omni_range = 1.6
+	fill.light_cull_mask = 2
+	fill.light_volumetric_fog_energy = 0.0
+	fill.position = Vector3(-0.1, 0.35, 0.1)
+	cam.add_child(fill)
 	add_to_group("joueur")
 	refresh_stats()
 	hp = max_hp()

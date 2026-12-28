@@ -124,7 +124,7 @@ class Sculpt:
         kinds = np.array([m[3] for m in mats])[ds.argmin(-1)]
         curv = np.clip(lap * 3.0, -1, 1)
         C, M = detail(P, C, M, kinds, curv, seed)
-        return P, faces[:, ::-1], np.clip(C, 0, 1), np.clip(M, 0, 1)
+        return P, faces, np.clip(C, 0, 1), np.clip(M, 0, 1)
 
 
 def noise3(P, seed=0):

@@ -62,6 +62,7 @@ func _ready() -> void:
 func _part(parent: Node3D, id: String) -> MeshInstance3D:
 	var m := Assets.node("gobelin", id, parent)
 	m.material_override = Assets.material("gobelin", "kit_main")
+	m.layers = 2
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	return m

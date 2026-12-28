@@ -52,3 +52,10 @@ lights_and_shadows/positional_shadow/atlas_size=2048
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2
 limits/cluster_builder/max_clustered_elements=256
 environment/defaults/default_clear_color=Color(0.01, 0.008, 0.01, 1)
+
+[shader_globals]
+
+forge_feu={
+"type": "float",
+"value": 1.0
+}

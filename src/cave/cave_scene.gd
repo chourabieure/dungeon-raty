@@ -86,9 +86,11 @@ func _props(l: CaveLayout, data: Dictionary) -> void:
 	# Remontée
 	var up := l.march(l.start + Vector3.UP, Vector3.UP, 12.0)
 	var rope_top: Vector3 = up.pos if up else l.start + Vector3.UP * 5.0
-	var rope := Assets.node("grotte", "corde", self, l.ground(l.start))
+	# Décalée du centre pour ne pas couper le puits de lumière.
+	var foot := l.ground(l.start - Vector3(l.rooms[1].floor - l.start).normalized() * 1.6)
+	var rope := Assets.node("grotte", "corde", self, foot)
 	rope.scale.y = maxf(0.5, (rope_top.y - l.start.y + 0.4) / 6.5)
-	Interactable.make(self, l.start + Vector3.UP, Vector3(0.8, 2.2, 0.8), "Remonter à la forge", func(_p: Player) -> void: Events.request_scene.emit("forge", {"alive": true}))
+	Interactable.make(self, foot + Vector3.UP, Vector3(0.8, 2.2, 0.8), "Remonter à la forge", func(_p: Player) -> void: Events.request_scene.emit("forge", {"alive": true}))
 	# Descente
 	var hole := l.ground(l.exit)
 	Assets.node("grotte", "puits", self, hole)
@@ -106,15 +108,16 @@ func _props(l: CaveLayout, data: Dictionary) -> void:
 		if top.is_empty():
 			continue
 		var sp := SpotLight3D.new()
-		sp.position = top.pos + Vector3.DOWN * 0.25
+		sp.position = top.pos + Vector3.DOWN * 0.5
 		sp.rotation = Vector3(-PI * 0.5 + 0.16, float(hash(s) % 628) * 0.01, 0)
-		sp.spot_range = 13.0
+		sp.spot_range = 14.0
+		sp.shadow_bias = 0.1
 		sp.spot_angle = 25.0
 		sp.spot_angle_attenuation = 0.6
 		sp.spot_attenuation = 0.6
 		sp.light_color = data.fog.lerp(Color(0.85, 0.93, 1.0), 0.5) if index < 4 else Color(1.0, 0.45, 0.2)
-		sp.light_energy = 7.0
-		sp.light_volumetric_fog_energy = 5.0
+		sp.light_energy = 9.0
+		sp.light_volumetric_fog_energy = 4.0
 		add_child(sp)
 		LightBudget.register(sp)
 	# Torches le long du chemin : les anciens mineurs ont balisé la voie principale.
